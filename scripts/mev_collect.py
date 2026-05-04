@@ -41,8 +41,6 @@ os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 
 import sys
 import argparse
-import math
-from pathlib import Path
 from dataclasses import dataclass
 from functools import partial
 from typing import Any, Dict, List, Optional, Tuple
@@ -53,8 +51,26 @@ from tqdm import tqdm
 import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
-Q96 = 2 ** 96
-REPO_ROOT = Path(__file__).resolve().parents[1]
+from mev_pipeline.paths import REPO_ROOT, discover_default_event_dataset, normalize_fee_bps
+from mev_pipeline.theory import (
+    Q96,
+    backrun_opt_profit_base as _backrun_opt_profit_base,
+    backrun_sigma_min as _backrun_sigma_min,
+    eps_max_under_slippage as _eps_max_under_slippage,
+    eps_max_under_slippage_jit as _eps_max_under_slippage_jit,
+    evaluate_eps_max_series as _evaluate_eps_max_series,
+    evaluate_eps_max_series_jit as _evaluate_eps_max_series_jit,
+    jit_profit_star_normalized as _jit_profit_star_normalized,
+    price_from_sqrtq96 as _price_from_sqrtq96,
+    price_impact_x2y as _price_impact_x2y,
+    price_impact_y2x as _price_impact_y2x,
+    sandwich_profit_normalized as _sandwich_profit_normalized,
+    sandwich_profit_star as _sandwich_profit_star,
+    sigma_star_backrun_vs_jit as _sigma_star_backrun_vs_jit,
+    sqrtp_q96_to_float as _sqrtp_q96_to_float,
+    virtual_xy_from_L_sqrt as _virtual_xy_from_L_sqrt,
+)
+from mev_pipeline.validation import first_present, require_columns
 
 # ---------------------------------------------------------------------
 # Helpers: schema & numeric accessors
@@ -86,43 +102,42 @@ class Schema:
 
 
 def resolve_schema(df: pd.DataFrame) -> Schema:
-    def pick(*cands):
-        for c in cands:
-            if c in df.columns:
-                return c
-        return None
+    require_columns(
+        df,
+        ["blockNumber", "logIndex", "transactionHash", "amount0", "amount1"],
+        dataset_name="MEV collector input",
+    )
 
-    col_event = pick('eventType', 'event')
-    col_block = pick('blockNumber')
-    col_log_index = pick('logIndex')
-    col_txhash = pick('transactionHash')
-    col_origin = pick('origin', 'owner', 'sender')
+    col_event = first_present(df.columns, 'eventType', 'event')
+    col_block = first_present(df.columns, 'blockNumber')
+    col_log_index = first_present(df.columns, 'logIndex')
+    col_txhash = first_present(df.columns, 'transactionHash')
+    col_origin = first_present(df.columns, 'origin', 'owner', 'sender')
 
-    col_amount0 = pick('amount0')
-    col_amount1 = pick('amount1')
-    col_amount = pick('liquidityDelta')
+    col_amount0 = first_present(df.columns, 'amount0')
+    col_amount1 = first_present(df.columns, 'amount1')
+    col_amount = first_present(df.columns, 'liquidityDelta')
 
-    col_tick_lower = pick('tickLower')
-    col_tick_upper = pick('tickUpper')
+    col_tick_lower = first_present(df.columns, 'tickLower')
+    col_tick_upper = first_present(df.columns, 'tickUpper')
 
-    col_gas_used = pick('gasUsed')
-    col_gas_price = pick('effectiveGasPrice')
+    col_gas_used = first_present(df.columns, 'gasUsed')
+    col_gas_price = first_present(df.columns, 'effectiveGasPrice')
 
-    col_L_before = pick('L_before')
-    col_sqrt_before = pick('sqrt_before', 'sqrtPriceX96_before')
-    col_x_before = pick('x_before')
-    col_y_before = pick('y_before')
+    col_L_before = first_present(df.columns, 'L_before')
+    col_sqrt_before = first_present(df.columns, 'sqrt_before', 'sqrtPriceX96_before')
+    col_x_before = first_present(df.columns, 'x_before')
+    col_y_before = first_present(df.columns, 'y_before')
 
-    col_L_after = pick('liquidityAfter_event', 'L_after', 'liquidity')
-    col_sqrt_event = pick('sqrtPriceX96_event', 'sqrt_after')
+    col_L_after = first_present(df.columns, 'liquidityAfter_event', 'L_after', 'liquidity')
+    col_sqrt_event = first_present(df.columns, 'sqrtPriceX96_event', 'sqrt_after')
 
-    col_tick_before = pick('tick_before')
-    col_tick_event = pick('tick_event', 'tick_after')
-    col_tick_after = pick('tick_after')
+    col_tick_before = first_present(df.columns, 'tick_before')
+    col_tick_event = first_present(df.columns, 'tick_event', 'tick_after')
+    col_tick_after = first_present(df.columns, 'tick_after')
 
-    for must in [col_event, col_block, col_log_index, col_txhash, col_amount0, col_amount1]:
-        if must is None:
-            raise ValueError("Missing a required column — check your dataset has eventType,event/logIndex/blockNumber/transactionHash, amount0/amount1.")
+    if col_event is None:
+        raise ValueError("MEV collector input must contain either 'eventType' or 'event'.")
 
     return Schema(
         col_event, col_block, col_log_index, col_txhash, col_origin, col_amount0,
@@ -152,20 +167,16 @@ def to_num(x) -> float:
 
 def sqrtp_q96_to_float(sqrt_q96: float) -> float:
     """Convert a Q96 sqrt price to a float sqrt(P)."""
-    return float(sqrt_q96) / Q96
+    return _sqrtp_q96_to_float(sqrt_q96)
 
 
 def price_from_sqrtq96(sqrt_q96: float) -> float:
-    sp = sqrtp_q96_to_float(sqrt_q96)
-    return sp * sp
+    return _price_from_sqrtq96(sqrt_q96)
 
 
 def virtual_xy_from_L_sqrt(L: float, sqrt_q96: float) -> Tuple[float, float]:
     """Map (L, √P_Q96) -> (x, y) via x = L/√P, y = L*√P."""
-    sp = sqrtp_q96_to_float(sqrt_q96)
-    if sp <= 0 or np.isnan(sp) or np.isnan(L):
-        return (np.nan, np.nan)
-    return (L / sp, L * sp)
+    return _virtual_xy_from_L_sqrt(L, sqrt_q96)
 
 
 # ---------------------------------------------------------------------
@@ -173,39 +184,28 @@ def virtual_xy_from_L_sqrt(L: float, sqrt_q96: float) -> Tuple[float, float]:
 # ---------------------------------------------------------------------
 
 def price_impact_x2y(r: float, sigma_x_gross: float) -> float:
-    return 1.0 / (1.0 + r * sigma_x_gross) ** 2 - 1.0
+    return _price_impact_x2y(r, sigma_x_gross)
 
 
 def price_impact_y2x(r: float, sigma_y_gross: float) -> float:
-    return (1.0 + r * sigma_y_gross) ** 2 - 1.0
+    return _price_impact_y2x(r, sigma_y_gross)
 
 
 def backrun_sigma_min(r: float) -> float:
-    # Eq. (13): σ ≥ (1/√r - 1)/r
-    return (1.0 / math.sqrt(r) - 1.0) / r
+    return _backrun_sigma_min(r)
 
 
 def backrun_opt_dy_and_profit(x0: float, y0: float, r: float, sigma_gross_x: float) -> float:
     """Return Π*_br measured in token X units (Eq. 15)."""
-    u = 1.0 + r * sigma_gross_x
-    Pi_start = x0 * (math.sqrt(r) * u - 1.0)**2 / (r*u) if (u and u > 0) else np.nan
-    return Pi_start
+    del y0
+    return _backrun_opt_profit_base(x0, r, sigma_gross_x)
 
 def backrun_opt_profit_base(base_reserve: float, r: float, sigma_native_gross: float) -> float:
-    u = 1.0 + r * sigma_native_gross
-    if not (u > 0):
-        return float("nan")
-    return base_reserve * (math.sqrt(r) * u - 1.0) ** 2 / (r * u)
+    return _backrun_opt_profit_base(base_reserve, r, sigma_native_gross)
 
 
 def eps_max_under_slippage(sigma_gross: float, gamma: float, r: float) -> float:
-    if gamma >= 1.0:
-        return float("inf")
-    if gamma < 0:
-        gamma = 0.0
-    A = (r * sigma_gross) ** 2
-    B = 4.0 * (1.0 + r * sigma_gross) / (1.0 - gamma)
-    return max(0.0, ((-r * sigma_gross + math.sqrt(A + B)) / 2.0 - 1.0) / r)
+    return _eps_max_under_slippage(sigma_gross, gamma, r)
 
 def eps_max_under_slippage_jit(sigma_gross: float, gamma: float, r: float, alpha: float) -> float:
     """
@@ -217,20 +217,7 @@ def eps_max_under_slippage_jit(sigma_gross: float, gamma: float, r: float, alpha
 
     Returns +inf if gamma >= 1. Clips gamma to [0,1), alpha to ≥0.
     """
-    if gamma >= 1.0:
-        return float("inf")
-    if gamma < 0.0:
-        gamma = 0.0
-    if not np.isfinite(alpha) or alpha < 0.0:
-        alpha = 0.0
-    if not np.isfinite(sigma_gross) or sigma_gross < 0.0 or not np.isfinite(r) or r <= 0.0:
-        return float("nan")
-
-    A = (r * sigma_gross) ** 2
-    B = 4.0 * (1.0 + r * sigma_gross) * (1.0 + alpha) ** 2 / (1.0 - gamma)
-    num = -r * sigma_gross + math.sqrt(A + B)
-    den = 2.0 * (1.0 + alpha)
-    return max(0.0, (num / den - 1.0) / r)
+    return _eps_max_under_slippage_jit(sigma_gross, gamma, r, alpha)
 
 
 def evaluate_eps_max_series_jit(sigmas: pd.Series, gamma: float, r: float, alphas: pd.Series) -> pd.Series:
@@ -238,44 +225,24 @@ def evaluate_eps_max_series_jit(sigmas: pd.Series, gamma: float, r: float, alpha
     Vectorized wrapper over eps_max_under_slippage_jit for pandas Series inputs.
     Falls back to NaN where inputs are invalid; caller can choose a default.
     """
-    sig = sigmas.astype(float)
-    alp = alphas.astype(float)
-    out = [eps_max_under_slippage_jit(float(s), gamma, r, float(a)) for s, a in zip(sig, alp)]
-    return pd.Series(out, index=sig.index)
+    return _evaluate_eps_max_series_jit(sigmas, gamma, r, alphas)
 
 
 
 def sandwich_profit_normalized(eps_gross: float, sigma_gross: float, r: float) -> float:
-    if eps_gross < 0:
-        return np.nan
-    A = r * r * eps_gross * (1.0 + r * eps_gross + r * sigma_gross) ** 2
-    B = (1.0 + r * eps_gross) + r * r * eps_gross * (1.0 + r * eps_gross + r * sigma_gross)
-    if B == 0:
-        return np.nan
-    return A / B - eps_gross
+    return _sandwich_profit_normalized(eps_gross, sigma_gross, r)
 
 
 def sandwich_profit_star(sigma_gross: float, r: float, gamma: float, grid_n: int = 128) -> Tuple[float, float]:
-    eps_max = eps_max_under_slippage(sigma_gross, gamma, r)
-    if not np.isfinite(eps_max) or eps_max <= 0:
-        return (0.0, 0.0)
-    xs = np.linspace(0.0, eps_max, max(8, int(grid_n)))
-    vals = [sandwich_profit_normalized(e, sigma_gross, r) for e in xs]
-    j = int(np.nanargmax(vals))
-    return (float(xs[j]), float(vals[j]))
+    return _sandwich_profit_star(sigma_gross, r, gamma, grid_n=grid_n)
 
 
-def sigma_star_backrun_vs_jit(f: float, phi: float, r: float) -> Optional[float]:
-    g = f - phi
-    a = (r - g)
-    b = (g - 2.0 * math.sqrt(r))
-    c = 1.0
-    disc = b * b - 4.0 * a * c
-    if a == 0 or disc < 0:
-        return None
-    u_pos = (-b + math.sqrt(disc)) / (2.0 * a)
-    sigma = (u_pos - 1.0) / r
-    return sigma
+def jit_profit_star_normalized(sigma_gross: float, r: float, alpha_max: float = 1.0) -> float:
+    return _jit_profit_star_normalized(sigma_gross, r, alpha_max)
+
+
+def sigma_star_backrun_vs_jit(f: float, phi: float, r: float, alpha_max: float = 1.0) -> Optional[float]:
+    return _sigma_star_backrun_vs_jit(f, phi, r, alpha_max=alpha_max)
 
 
 # ---------------------------------------------------------------------
@@ -804,7 +771,7 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     else:
         P_back = np.full_like(P0, np.nan, dtype=float)
 
-    viable_sigma = sigma_native_gross >= sigma_min_br
+    viable_sigma = sigma_native_gross > sigma_min_br
     dir_ok = np.where(dir_x2y, I_measured < 0, I_measured > 0)
     reverted = np.where(dir_x2y, P_back > P_post, P_back < P_post)
     reverted = np.where(np.isfinite(P_back) & np.isfinite(P_post), reverted, False)
@@ -823,10 +790,20 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
         )
     )
 
+    alpha_max_jit = 1.0
+    jit_pi_star_native = np.array(
+        [
+            jit_profit_star_normalized(s, r, alpha_max=alpha_max_jit) * b
+            if (np.isfinite(b) and np.isfinite(s))
+            else np.nan
+            for b, s in zip(base, sigma_native_gross)
+        ],
+        dtype=float,
+    )
     mmax_JIT_token0 = np.where(
         dir_x2y,
-        f * S0_gross,
-        f * _safe_div(S1_gross, P0),
+        jit_pi_star_native,
+        _safe_div(jit_pi_star_native, P0),
     )
 
     return df.assign(
@@ -1119,7 +1096,7 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
 
 
 def evaluate_eps_max_series(sigmas: pd.Series, gamma: float, r: float) -> pd.Series:
-    return pd.Series([eps_max_under_slippage(float(s), gamma, r) for s in sigmas], index=sigmas.index)
+    return _evaluate_eps_max_series(sigmas, gamma, r)
 
 
 # ---------------------------------------------------------------------
@@ -1128,21 +1105,7 @@ def evaluate_eps_max_series(sigmas: pd.Series, gamma: float, r: float) -> pd.Ser
 
 def _discover_default_input_path() -> Path:
     """Pick a deterministic, repo-relative default input dataset."""
-    candidates = [
-        REPO_ROOT / "data" / "processed" / "univ3_pool_events_with_origin.csv",
-        REPO_ROOT / "data" / "processed" / "univ3_pool_events_with_running_state.csv",
-        REPO_ROOT / "data" / "raw" / "usdc_weth_05.csv",
-    ]
-    for path in candidates:
-        if path.exists():
-            return path
-
-    raw_dir = REPO_ROOT / "data" / "raw"
-    discovered = sorted(raw_dir.glob("univ3_*.csv")) if raw_dir.exists() else []
-    if discovered:
-        return discovered[0]
-
-    return candidates[0]
+    return discover_default_event_dataset()
 
 
 def parse_args() -> argparse.Namespace:
@@ -1166,12 +1129,9 @@ def parse_args() -> argparse.Namespace:
 
 def _normalize_fee_bps(fee_value: float) -> float:
     """Return fee in basis points; accept either bps (>=1) or fraction (<1)."""
-    fee = float(fee_value)
-    if not np.isfinite(fee) or fee < 0.0:
+    if not np.isfinite(float(fee_value)):
         raise ValueError(f"Invalid fee value: {fee_value!r}. Use a non-negative float.")
-    if fee < 1.0:
-        return fee * 10_000.0
-    return fee
+    return normalize_fee_bps(fee_value)
 
 
 def main():

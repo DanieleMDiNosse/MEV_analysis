@@ -4,9 +4,13 @@
 Plotly version of:
 Section 3 — Profit vs σ (JIT, Classical Sandwich, JIT-Sandwich, Back-run Arbitrage)
 
+This script is a realized-PnL diagnostic with origin highlighting. It does not
+overlay the Section 3 theoretical ceilings; use `section3_empirical_simple.py`
+for the strategy-level ceiling comparison used in the paper.
+
 Keeps the same visualization features as the Matplotlib script:
 - top-N per-group highlighted origins (separate knobs for JIT vs Sandwich/Back-run)
-- marker shape by pattern, "X" marker for σ < σ_min
+- marker shape by pattern, "X" marker for strategy-specific threshold failures
 - non-highlighted origins in light gray with lower alpha
 - same axis labels, title, dashed grid
 ADDITION: hover shows 'origin' (and pattern, σ, y).
@@ -36,102 +40,13 @@ import colorsys
 
 import plotly.graph_objects as go
 
-# ---------------- I/O helpers ----------------
-
-def load_csv(path: str) -> pd.DataFrame:
-    if not os.path.exists(path):
-        raise FileNotFoundError(f"File not found: {path}")
-    return pd.read_csv(path, low_memory=False)
-
-# ---------------- Utilities ----------------
-
-def _sigma(series: pd.Series, use_abs: bool) -> pd.Series:
-    s = pd.to_numeric(series, errors='coerce')
-    return s.abs() if use_abs else s
-
-def discover_tidy_path(mev_out: Path, stem: str) -> Path:
-    """Prefer current `mev_collect.py` outputs, but keep backward-compatible fallbacks."""
-    candidates = [
-        mev_out / f'{stem}_5.csv',
-        mev_out / f'{stem}_5.0.csv',
-        mev_out / f'{stem}.csv',
-        mev_out / f'{stem}_None.csv',
-    ]
-    for path in candidates:
-        if path.exists():
-            return path
-    return candidates[0]
-
-# ---------------- Series builders ----------------
-
-def prepare_jit(df_jit: pd.DataFrame, use_abs_sigma: bool) -> pd.DataFrame:
-    """(σ, y, label, origin, under_threshold=False) for realized JIT PnL in token0 units."""
-    if df_jit.empty:
-        return df_jit
-    if 'sigma_gross' not in df_jit.columns:
-        raise ValueError("Expected 'sigma_gross' in JIT tidy file.")
-    if 'profit_total_per_x0' not in df_jit.columns:
-        raise ValueError("Expected 'profit_total_per_x0' in JIT tidy file.")
-
-    x = _sigma(df_jit['sigma_gross'], use_abs_sigma)
-    y = pd.to_numeric(df_jit['profit_total_per_x0'], errors='coerce')
-    origin = df_jit['origin'].astype(str) if 'origin' in df_jit.columns else '(unknown)'
-    out = pd.DataFrame({'sigma': x, 'y': y, 'label': 'JIT', 'origin': origin, 'under_threshold': False})
-    return out.replace([np.inf, -np.inf], np.nan).dropna()
-
-def _prepare_sandwich_kind(df_sand: pd.DataFrame, kind: str, label: str, use_abs_sigma: bool) -> pd.DataFrame:
-    """(σ, y, label, origin, under_threshold) for the given sandwich kind using realized token0 PnL."""
-    if df_sand.empty:
-        return df_sand
-    if 'pattern_type' not in df_sand.columns:
-        raise ValueError("Expected 'pattern_type' in sandwich tidy file.")
-
-    mask = df_sand['pattern_type'].astype(str).str.lower() == kind
-    df_k = df_sand[mask]
-
-    required = ['sigma_gross', 'profit_per_x0', 'sigma_min_backrun']
-    missing = [c for c in required if c not in df_k.columns]
-    if missing:
-        raise ValueError(f"Missing columns {missing} in sandwich tidy file.")
-
-    sigma_raw = pd.to_numeric(df_k['sigma_gross'], errors='coerce')
-    x = sigma_raw.abs() if use_abs_sigma else sigma_raw
-    y = pd.to_numeric(df_k['profit_per_x0'], errors='coerce')
-    smin = pd.to_numeric(df_k['sigma_min_backrun'], errors='coerce')
-    origin = df_k['origin'].astype(str) if 'origin' in df_k.columns else '(unknown)'
-    under = sigma_raw.abs() < smin
-
-    out = pd.DataFrame({
-        'sigma': x, 'y': y, 'label': label, 'origin': origin, 'under_threshold': under
-    })
-    return out.replace([np.inf, -np.inf], np.nan).dropna()
-
-def prepare_sandwich_classical(df_sand: pd.DataFrame, use_abs_sigma: bool) -> pd.DataFrame:
-    return _prepare_sandwich_kind(df_sand, 'classical', 'Classical sandwich', use_abs_sigma)
-
-def prepare_sandwich_jit(df_sand: pd.DataFrame, use_abs_sigma: bool) -> pd.DataFrame:
-    return _prepare_sandwich_kind(df_sand, 'jit-sandwich', 'JIT-Sandwich', use_abs_sigma)
-
-def prepare_backrun(df_br: pd.DataFrame, use_abs_sigma: bool) -> pd.DataFrame:
-    """(σ, y, label, origin, under_threshold) for back-run arbitrage observed PnL."""
-    if df_br.empty:
-        return df_br
-
-    required = ['sigma_gross', 'profit_obs_per_x0', 'arb_origin', 'viable_sigma']
-    missing = [c for c in required if c not in df_br.columns]
-    if missing:
-        raise ValueError(f"Missing columns {missing} in back-run tidy file.")
-
-    x = _sigma(df_br['sigma_gross'], use_abs_sigma)
-    y = pd.to_numeric(df_br['profit_obs_per_x0'], errors='coerce')
-    origin = df_br['arb_origin'].astype(str) if 'arb_origin' in df_br.columns else '(unknown)'
-    # 'viable_sigma' is True when sigma >= sigma_min. We want to flag when it's under.
-    under = ~pd.to_numeric(df_br['viable_sigma'], errors='coerce').astype(bool)
-
-    out = pd.DataFrame({
-        'sigma': x, 'y': y, 'label': 'Back-run Arbitrage', 'origin': origin, 'under_threshold': under
-    })
-    return out.replace([np.inf, -np.inf], np.nan).dropna()
+from mev_pipeline.paths import discover_tidy_path
+from mev_pipeline.plotting import (
+    load_csv,
+    prepare_backrun_frame,
+    prepare_jit_frame,
+    prepare_sandwich_frame,
+)
 
 # ---------------- Diagnostics ----------------
 
@@ -232,23 +147,37 @@ def main():
     args = ap.parse_args()
 
     # Load
-    jit_df  = load_csv(args.in_jit)
-    sand_df = load_csv(args.in_sand)
+    jit_df = load_csv(args.in_jit, strict=True)
+    sand_df = load_csv(args.in_sand, strict=True)
     classical_sand = sand_df[sand_df['pattern_type'] == 'Classical']
     # Consider only self funded cases
     classical_sand = filter_self_funded(classical_sand)
     jit_sand = sand_df[sand_df['pattern_type'] == 'JIT-Sandwich']
-    br_df = load_csv(args.in_backrun) if args.in_backrun and os.path.exists(args.in_backrun) else pd.DataFrame()
+    br_df = load_csv(args.in_backrun, strict=False) if args.in_backrun and os.path.exists(args.in_backrun) else pd.DataFrame()
 
     # Build series (σ, y, label, origin)
     frames = []
-    jit = prepare_jit(jit_df, True)
+    jit = prepare_jit_frame(jit_df, use_abs_sigma=True, include_origin=True).rename(columns={"profit": "y"})
     if not jit.empty:
         summarize(jit['y'], 'JIT y')
         frames.append(jit)
 
-    sand_class = prepare_sandwich_classical(classical_sand, True)
-    sand_jit = prepare_sandwich_jit(jit_sand, True)
+    sand_class = prepare_sandwich_frame(
+        classical_sand,
+        kind="classical",
+        label="Classical sandwich",
+        use_abs_sigma=True,
+        include_origin=True,
+        include_threshold=True,
+    ).rename(columns={"profit": "y"})
+    sand_jit = prepare_sandwich_frame(
+        jit_sand,
+        kind="jit-sandwich",
+        label="JIT-Sandwich",
+        use_abs_sigma=True,
+        include_origin=True,
+        include_threshold=True,
+    ).rename(columns={"profit": "y"})
     if not sand_class.empty:
         summarize(sand_class['y'], 'Classical Sandwich y')
         frames.append(sand_class)
@@ -256,7 +185,12 @@ def main():
         summarize(sand_jit['y'], 'JIT-Sandwich y')
         frames.append(sand_jit)
 
-    backrun = prepare_backrun(br_df, True)
+    backrun = prepare_backrun_frame(
+        br_df,
+        use_abs_sigma=True,
+        include_origin=True,
+        include_threshold=True,
+    ).rename(columns={"profit": "y"})
     if not backrun.empty:
         summarize(backrun['y'], 'Back-run Arbitrage y')
         frames.append(backrun)
@@ -265,10 +199,14 @@ def main():
         raise SystemExit('No data to plot. Ensure tidy CSVs exist and contain the requested patterns.')
 
     df_all = pd.concat(frames, ignore_index=True)
+    if "threshold_reason" not in df_all.columns:
+        df_all["threshold_reason"] = ""
+    df_all["threshold_reason"] = df_all["threshold_reason"].fillna("")
+    df_all["under_threshold"] = df_all["under_threshold"].fillna(False).astype(bool)
 
     # Separate top-N by group and take the union for coloring
     counts_jit = df_all.loc[df_all['label'] == 'JIT', 'origin'].value_counts()
-    counts_sand = df_all.loc[df_all['label'] != 'JIT', 'origin'].value_counts() # Catches sandwiches AND back-runs
+    counts_sand = df_all.loc[df_all['label'] != 'JIT', 'origin'].value_counts()  # Sandwiches and back-runs
 
     n_fallback = int(args.color_top_origins) if args.color_top_origins is not None else 0
     n_jit = int(args.color_top_origins_jit) if args.color_top_origins_jit is not None else n_fallback
@@ -292,6 +230,7 @@ def main():
     hovertpl = (
         "Origin: %{customdata[0]}<br>"
         "Pattern: %{customdata[1]}<br>"
+        "Threshold: %{customdata[2]}<br>"
         "|σ|: %{x:.6g}<br>"
         "Profit: %{y:.6g}<extra></extra>"
     )
@@ -321,7 +260,7 @@ def main():
                     showlegend=(origin in legend_list) and (origin not in legend_shown_for_origin),
                     marker=dict(symbol=PLOTLY_MARKERS.get(label, 'circle'),
                                 color=c, size=6, opacity=0.65, line=dict(width=0)),
-                    customdata=np.stack([g_over['origin'], g_over['label']], axis=1),
+                    customdata=np.stack([g_over['origin'], g_over['label'], g_over['threshold_reason']], axis=1),
                     hovertemplate=hovertpl
                 )
                 legend_shown_for_origin.add(origin)
@@ -336,7 +275,7 @@ def main():
                     legendgroup=f"origin::{origin}",
                     showlegend=False,
                     marker=dict(symbol='x', color=c, size=8, opacity=0.65, line=dict(width=1)),
-                    customdata=np.stack([g_under['origin'], g_under['label']], axis=1),
+                    customdata=np.stack([g_under['origin'], g_under['label'], g_under['threshold_reason']], axis=1),
                     hovertemplate=hovertpl
                 )
 
@@ -356,7 +295,7 @@ def main():
                     showlegend=False,
                     marker=dict(symbol=PLOTLY_MARKERS.get(label, 'circle'),
                                 color=other_color, size=5, opacity=0.35, line=dict(width=0)),
-                    customdata=np.stack([g_over['origin'], g_over['label']], axis=1),
+                    customdata=np.stack([g_over['origin'], g_over['label'], g_over['threshold_reason']], axis=1),
                     hovertemplate=hovertpl
                 )
             if not g_under.empty:
@@ -366,7 +305,7 @@ def main():
                     name='',
                     showlegend=False,
                     marker=dict(symbol='x', color=other_color, size=7, opacity=0.35, line=dict(width=1)),
-                    customdata=np.stack([g_under['origin'], g_under['label']], axis=1),
+                    customdata=np.stack([g_under['origin'], g_under['label'], g_under['threshold_reason']], axis=1),
                     hovertemplate=hovertpl
                 )
 
@@ -385,7 +324,7 @@ def main():
     if (df_all.get('under_threshold') == True).any():
         fig.add_trace(go.Scatter(
             x=[np.nan], y=[np.nan], mode='markers',
-            name='σ < σ_min',
+            name='Below strategy threshold',
             marker=dict(symbol='x', size=9, color='black'),
             showlegend=True,
             legendgroup="__pattern__"
@@ -393,7 +332,7 @@ def main():
 
     # Layout
     fig.update_layout(
-        title='Profit vs. σ (top-N per group highlighted; marker=pattern)',
+        title='Realized profit vs. |σ| (top-N per group highlighted; marker=pattern)',
         width=width, height=height,
         legend=dict(bordercolor='rgba(0,0,0,0.2)', borderwidth=1, title='Origin'),
         margin=dict(l=60, r=30, t=60, b=60)

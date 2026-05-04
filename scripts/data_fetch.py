@@ -50,6 +50,8 @@ import pandas as pd
 from eth_defi.provider.multi_provider import create_multi_provider_web3
 from web3 import Web3
 
+from mev_pipeline.paths import DATA_DIR
+from mev_pipeline.validation import ensure_columns
 from quarantined_rpc import QuarantinedRPC
 from univ3_amounts import to_raw_units
 from univ3_checkpoint import load_checkpoint, save_checkpoint_atomic
@@ -271,9 +273,7 @@ def ensure_schema_columns(df: pd.DataFrame) -> pd.DataFrame:
         "affectsActive",
         "deltaL_applied",
     ]
-    for c in cols:
-        if c not in df.columns:
-            df[c] = None
+    ensure_columns(df, cols, fill_value=None)
     return df[cols]
 
 
@@ -481,9 +481,6 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     >>> hasattr(ns, \"pool\")
     True
     """
-    repo_root = Path(__file__).resolve().parents[1]
-    data_dir = repo_root / "data"
-
     p = argparse.ArgumentParser(description="Subgraph-first Uniswap v3 pool harvester (CSV + checkpoint)")
     p.add_argument("--pool", default=DEFAULT_POOL_ADDR, help="Pool address (0x...)")
     p.add_argument("--start-ts", default=DEFAULT_START_TS, help="Start timestamp (unix seconds or ISO8601)")
@@ -503,12 +500,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 
     p.add_argument(
         "--out-csv",
-        default=str(data_dir / "raw" / f"univ3_{DEFAULT_POOL_ADDR}.csv"),
+        default=str(DATA_DIR / "raw" / f"univ3_{DEFAULT_POOL_ADDR}.csv"),
         help="Output CSV path",
     )
     p.add_argument(
         "--checkpoint",
-        default=str(data_dir / "checkpoints" / "univ3_checkpoint.json"),
+        default=str(DATA_DIR / "checkpoints" / "univ3_checkpoint.json"),
         help="Checkpoint JSON path",
     )
 
@@ -545,7 +542,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     pool_checksum = Web3.to_checksum_address(args.pool)
     pool_lower = pool_checksum.lower()
     if args.out_csv.endswith(f"univ3_{DEFAULT_POOL_ADDR}.csv"):
-        args.out_csv = str(data_dir / "raw" / f"univ3_{pool_lower}.csv")
+        args.out_csv = str(DATA_DIR / "raw" / f"univ3_{pool_lower}.csv")
     return args
 
 

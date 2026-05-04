@@ -36,6 +36,20 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import pandas as pd
 
+from mev_pipeline.paths import DATA_DIR, REPO_ROOT
+from mev_pipeline.rpc import (
+    DEFAULT_RPC_URLS,
+    build_mainnet_rpc_line,
+    create_mainnet_web3,
+    load_json_checkpoint,
+    save_json_checkpoint,
+)
+from mev_pipeline.validation import (
+    canonical_missing_numeric_mask,
+    canonical_missing_text_mask,
+    ensure_columns,
+)
+
 # Optional/heavy dependencies (`web3`, `eth_defi`) are imported lazily so that
 # `python scripts/add_gas.py --help` works even before installing them.
 
@@ -68,25 +82,7 @@ def _check_disk_space_for_path(path: str, min_free_ratio: float = MIN_FREE_RATIO
 # ---------------- RPC configuration ----------------
 def build_mainnet_config(urls, timeout=5.0) -> str:
     """Return a space-joined string of endpoints that respond on chain_id==1."""
-    from web3 import Web3
-
-    ok = []
-    for u in urls:
-        try:
-            tmp = Web3(Web3.HTTPProvider(u, request_kwargs={"timeout": timeout}))
-            if tmp.eth.chain_id == 1:
-                ok.append(u)
-        except Exception:
-            continue
-    if not ok:
-        raise RuntimeError("No Ethereum mainnet endpoints are reachable.")
-    return " ".join(ok)
-
-
-DEFAULT_RPC_URLS = [
-    "https://eth.llamarpc.com",
-    "https://rpc.ankr.com/eth",
-]
+    return build_mainnet_rpc_line(urls, timeout=timeout)
 
 def get_web3():
     """
@@ -95,17 +91,7 @@ def get_web3():
     Uses `MEV_RPC_URLS` (space-separated) or `WEB3_PROVIDER_URI` (single endpoint) if set;
     otherwise probes `DEFAULT_RPC_URLS`.
     """
-    from eth_defi.provider.multi_provider import create_multi_provider_web3
-
-    rpc_line = os.environ.get("MEV_RPC_URLS") or os.environ.get("WEB3_PROVIDER_URI")
-    if rpc_line and rpc_line.strip():
-        w3_local = create_multi_provider_web3(rpc_line.strip(), request_kwargs={"timeout": 30.0})
-    else:
-        rpc_line = build_mainnet_config(DEFAULT_RPC_URLS)
-        w3_local = create_multi_provider_web3(rpc_line, request_kwargs={"timeout": 30.0})
-    if w3_local.eth.chain_id != 1:
-        raise RuntimeError(f"Connected chain is not Ethereum mainnet (chain_id={w3_local.eth.chain_id}).")
-    return w3_local
+    return create_mainnet_web3(default_urls=DEFAULT_RPC_URLS, request_timeout=30.0)
 
 
 # Initialized in `main()` to keep `--help` working without optional deps installed.
@@ -113,10 +99,9 @@ w3 = None
 
 
 # ---------------- Defaults (can be overridden via CLI) ----------------
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_INPUT_CSV = REPO_ROOT / "data" / "raw" / "usdc_weth_05.csv"
-DEFAULT_OUTPUT_CSV = REPO_ROOT / "data" / "processed" / "univ3_pool_events_with_gas.csv"
-DEFAULT_CHECKPOINT = REPO_ROOT / "data" / "checkpoints" / "gas_fetch_checkpoint.json"
+DEFAULT_INPUT_CSV = DATA_DIR / "raw" / "usdc_weth_05.csv"
+DEFAULT_OUTPUT_CSV = DATA_DIR / "processed" / "univ3_pool_events_with_gas.csv"
+DEFAULT_CHECKPOINT = DATA_DIR / "checkpoints" / "gas_fetch_checkpoint.json"
 
 DEFAULT_BATCH_SIZE = 100
 DEFAULT_WORKERS = 1
@@ -130,57 +115,48 @@ _tx_cache: Dict[str, Dict[str, Optional[int]]] = {}
 
 # ---------------- Checkpointing ----------------
 def load_checkpoint(path: str) -> Dict:
-    if os.path.exists(path):
-        with open(path, "r") as f:
-            try:
-                data = json.load(f)
-            except json.JSONDecodeError:
-                data = {}
-        return {
-            "processed_tx_count": data.get("processed_tx_count", 0),
-            "pending_tx_hashes": data.get("pending_tx_hashes", []),
-            "tx_cache": data.get("tx_cache", {}),
-        }
-    return {"processed_tx_count": 0, "pending_tx_hashes": [], "tx_cache": {}}
+    data = load_json_checkpoint(
+        Path(path),
+        defaults={"processed_tx_count": 0, "pending_tx_hashes": [], "tx_cache": {}},
+    )
+    return {
+        "processed_tx_count": data.get("processed_tx_count", 0),
+        "pending_tx_hashes": data.get("pending_tx_hashes", []),
+        "tx_cache": data.get("tx_cache", {}),
+    }
 
 
 def save_checkpoint(path: str, processed_tx_count: int, pending_tx_hashes: List[str]):
     # Disk guard: ensure enough free space on the checkpoint filesystem
     _check_disk_space_for_path(path)
 
-    checkpoint = {
+    save_json_checkpoint(
+        Path(path),
+        {
         "processed_tx_count": processed_tx_count,
         "pending_tx_hashes": pending_tx_hashes,
         "tx_cache": _tx_cache,
-    }
-    with open(path, "w") as f:
-        json.dump(checkpoint, f)
+        },
+    )
     print(f"  💾 Checkpoint saved — processed {processed_tx_count} so far")
 
 
 # ---------------- Utilities ----------------
 def canonical_missing_str(series: pd.Series) -> pd.Series:
     """True where string-like field is missing/empty."""
-    if series.dtype == object:
-        s = series.astype(str).str.lower()
-        return series.isna() | (series.astype(str).str.len() == 0) | s.isin(["none", "nan"])
-    return series.isna()
+    return canonical_missing_text_mask(series)
 
 
 def canonical_missing_num(series: pd.Series) -> pd.Series:
     """True where numeric field is missing/invalid (NaN or 0)."""
-    if pd.api.types.is_numeric_dtype(series):
-        return series.isna() | (series == 0)
-    # Try coercion if object
-    coerced = pd.to_numeric(series, errors="coerce")
-    return coerced.isna() | (coerced == 0)
+    return canonical_missing_numeric_mask(series, zero_is_missing=True)
 
 
 def ensure_gas_columns(df: pd.DataFrame) -> None:
     """Create gas columns if absent (as nullable Int64)."""
+    ensure_columns(df, ["gasUsed", "gasPrice", "effectiveGasPrice"], fill_value=None)
     for col in ["gasUsed", "gasPrice", "effectiveGasPrice"]:
-        if col not in df.columns:
-            df[col] = pd.Series([None] * len(df), dtype="Int64")
+        df[col] = df[col].astype("Int64")
 
 
 def determine_work(df: pd.DataFrame) -> List[str]:

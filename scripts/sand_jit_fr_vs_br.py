@@ -37,22 +37,12 @@ try:
 except Exception:  # noqa: BLE001
     plt = None
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+from mev_pipeline.paths import MEV_OUT_DIR, discover_tidy_path
 
 
 def discover_default_sandwich_path() -> Path:
     """Prefer current `mev_collect.py` output naming, with backward-compatible fallbacks."""
-    mev_out = REPO_ROOT / "mev_out"
-    candidates = [
-        mev_out / "sandwich_attacks_tidy_5.csv",
-        mev_out / "sandwich_attacks_tidy_5.0.csv",
-        mev_out / "sandwich_attacks_tidy.csv",
-        mev_out / "sandwich_attacks_tidy_None.csv",
-    ]
-    for path in candidates:
-        if path.exists():
-            return path
-    return candidates[0]
+    return discover_tidy_path(MEV_OUT_DIR, "sandwich_attacks_tidy")
 
 
 def parse_args() -> argparse.Namespace:
@@ -71,51 +61,22 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
-args = parse_args()
-path = Path(args.in_path)
-df = pd.read_csv(path, low_memory=False)
-if args.pattern_type and "pattern_type" in df.columns:
-    want = str(args.pattern_type).strip().lower()
-    df = df[df["pattern_type"].astype(str).str.strip().str.lower() == want].copy()
-
-# --- 2) Normalize the direction field ----------------------------------------
-# We standardize victim_dir to either "x_to_y" or "y_to_x".
 DIR_MAP = {
-    "x->y": "x_to_y", "x_to_y": "x_to_y", "x2y": "x_to_y", "0->1": "x_to_y", "0to1": "x_to_y", "0-1": "x_to_y", "01": "x_to_y",
-    "y->x": "y_to_x", "y_to_x": "y_to_x", "y2x": "y_to_x", "1->0": "y_to_x", "1to0": "y_to_x", "1-0": "y_to_x", "10": "y_to_x",
+    "x->y": "x_to_y",
+    "x_to_y": "x_to_y",
+    "x2y": "x_to_y",
+    "0->1": "x_to_y",
+    "0to1": "x_to_y",
+    "0-1": "x_to_y",
+    "01": "x_to_y",
+    "y->x": "y_to_x",
+    "y_to_x": "y_to_x",
+    "y2x": "y_to_x",
+    "1->0": "y_to_x",
+    "1to0": "y_to_x",
+    "1-0": "y_to_x",
+    "10": "y_to_x",
 }
-vdir_raw = df["victim_dir"].astype(str).str.strip().str.lower()
-vdir = vdir_raw.map(DIR_MAP)
-is_xy = (vdir == "x_to_y")   # victim’s output token is token1
-is_yx = (vdir == "y_to_x")   # victim’s output token is token0
-
-# --- 3) alpha (JIT share during the victim) --------------------------
-alpha = pd.to_numeric(df["attacker_liq_share"], errors="coerce")
-
-# --- 4) Build q_FR, q_BR_obs, v in the victim’s *output* token ---------------
-# Pool-delta -> trader perspective: multiply by -1 (buy output token > 0)
-front_a1 = pd.to_numeric(df.get("front_a1", np.nan), errors="coerce")
-front_a0 = pd.to_numeric(df.get("front_a0", np.nan), errors="coerce")
-back_a1  = pd.to_numeric(df.get("back_a1",  np.nan), errors="coerce")
-back_a0  = pd.to_numeric(df.get("back_a0",  np.nan), errors="coerce")
-S1       = pd.to_numeric(df.get("S_net_token1", np.nan), errors="coerce")
-S0       = pd.to_numeric(df.get("S_net_token0", np.nan), errors="coerce")
-
-# Use vectorized selection per direction
-q_FR     = -np.where(is_xy, front_a1, front_a0)
-q_BR_obs = -np.where(is_xy, back_a1, back_a0)
-v        = -np.where(is_xy, S1,       S0)
-
-# --- 5) Predicted back-run and tidy results ----------------------------------
-q_BR_hat = -(q_FR - alpha * v)
-res = pd.DataFrame({
-    "victim_dir": vdir,
-    "q_FR": q_FR,
-    "v": v,
-    "alpha": alpha,
-    "q_BR_obs": q_BR_obs,
-    "q_BR_hat": q_BR_hat
-}).replace([np.inf, -np.inf], np.nan).dropna()
 
 # --- 6) Metrics ---------------------------------------------------------------
 def fit_stats(df_in: pd.DataFrame) -> dict:
@@ -160,24 +121,62 @@ def fit_stats(df_in: pd.DataFrame) -> dict:
         "ols_slope": slope,
     }
 
-overall = fit_stats(res)
-by_dir = res.groupby("victim_dir", dropna=False).apply(fit_stats)
+def main() -> None:
+    args = parse_args()
+    path = Path(args.in_path)
+    df = pd.read_csv(path, low_memory=False)
+    if args.pattern_type and "pattern_type" in df.columns:
+        want = str(args.pattern_type).strip().lower()
+        df = df[df["pattern_type"].astype(str).str.strip().str.lower() == want].copy()
 
-print("=== Overall ===")
-for k, v_ in overall.items():
-    print(f"{k}: {v_}")
+    # Normalize the direction field to a stable pair of labels.
+    vdir_raw = df["victim_dir"].astype(str).str.strip().str.lower()
+    vdir = vdir_raw.map(DIR_MAP)
+    is_xy = vdir == "x_to_y"
 
-print("\n=== By victim direction ===")
-for d, stats in by_dir.items():
-    print(f"[{d}]")
-    for k, v_ in stats.items():
-        print(f"  {k}: {v_}")
+    alpha = pd.to_numeric(df["attacker_liq_share"], errors="coerce")
+    front_a1 = pd.to_numeric(df.get("front_a1", np.nan), errors="coerce")
+    front_a0 = pd.to_numeric(df.get("front_a0", np.nan), errors="coerce")
+    back_a1 = pd.to_numeric(df.get("back_a1", np.nan), errors="coerce")
+    back_a0 = pd.to_numeric(df.get("back_a0", np.nan), errors="coerce")
+    s1 = pd.to_numeric(df.get("S_net_token1", np.nan), errors="coerce")
+    s0 = pd.to_numeric(df.get("S_net_token0", np.nan), errors="coerce")
 
-# --- 7) Plots ----------------------------------------------------------------
-if plt is None:
-    print("[warn] matplotlib is not installed; skipping plots.")
-elif not res.empty:
-    # Observed vs Predicted BR (with 45-degree line)
+    q_fr = -np.where(is_xy, front_a1, front_a0)
+    q_br_obs = -np.where(is_xy, back_a1, back_a0)
+    v = -np.where(is_xy, s1, s0)
+    q_br_hat = -(q_fr - alpha * v)
+
+    res = pd.DataFrame(
+        {
+            "victim_dir": vdir,
+            "q_FR": q_fr,
+            "v": v,
+            "alpha": alpha,
+            "q_BR_obs": q_br_obs,
+            "q_BR_hat": q_br_hat,
+        }
+    ).replace([np.inf, -np.inf], np.nan).dropna()
+
+    overall = fit_stats(res)
+    by_dir = res.groupby("victim_dir", dropna=False).apply(fit_stats)
+
+    print("=== Overall ===")
+    for key, value in overall.items():
+        print(f"{key}: {value}")
+
+    print("\n=== By victim direction ===")
+    for direction, stats in by_dir.items():
+        print(f"[{direction}]")
+        for key, value in stats.items():
+            print(f"  {key}: {value}")
+
+    if plt is None:
+        print("[warn] matplotlib is not installed; skipping plots.")
+        return
+    if res.empty:
+        return
+
     plt.figure(figsize=(7, 6))
     plt.scatter(res["q_BR_hat"], res["q_BR_obs"], alpha=0.6)
     lo = float(np.nanmin([res["q_BR_hat"].min(), res["q_BR_obs"].min()]))
@@ -189,10 +188,13 @@ elif not res.empty:
     plt.title("Observed vs Predicted Back-run — both directions\nq_BR_hat = -(q_FR - alpha * v)")
     plt.show()
 
-    # alpha*v vs (|FR| - |BR|) — larger alpha*v ⇒ smaller BR needed
     plt.figure(figsize=(7, 6))
     plt.scatter(res["alpha"] * res["v"], np.abs(res["q_FR"]) - np.abs(res["q_BR_obs"]), alpha=0.6)
     plt.xlabel("alpha × v")
     plt.ylabel("|q_FR| - |q_BR_obs|")
     plt.title("alpha × v vs |FR| - |BR|  (higher alpha×v ⇒ smaller BR)")
     plt.show()
+
+
+if __name__ == "__main__":
+    main()

@@ -24,10 +24,17 @@ from __future__ import annotations
 
 import csv
 import math
+import sys
 from collections import Counter
 from pathlib import Path
 from statistics import mean
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+SCRIPT_ROOT = Path(__file__).resolve().parents[2] / "scripts"
+if str(SCRIPT_ROOT) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_ROOT))
+
+from mev_pipeline.paths import discover_tidy_path
 
 
 def _to_float(x: Any) -> Optional[float]:
@@ -108,20 +115,6 @@ def _read_csv(path: Path) -> Iterable[Dict[str, str]]:
         reader = csv.DictReader(f)
         for row in reader:
             yield row
-
-
-def _pick_tidy_path(mev_out: Path, stem: str) -> Path:
-    """Prefer current `mev_collect.py` outputs, but keep backward-compatible fallbacks."""
-    candidates = [
-        mev_out / f"{stem}_5.csv",
-        mev_out / f"{stem}_5.0.csv",
-        mev_out / f"{stem}.csv",
-        mev_out / f"{stem}_None.csv",
-    ]
-    for path in candidates:
-        if path.exists():
-            return path
-    return candidates[0]
 
 
 def summarize_file(
@@ -278,7 +271,7 @@ def main() -> None:
     inputs = [
         {
             "name": "JIT cycles",
-            "path": _pick_tidy_path(mev_out, "jit_cycles_tidy"),
+            "path": discover_tidy_path(mev_out, "jit_cycles_tidy"),
             "origin_col": "origin",
             "pattern_col": "pattern_type",
             "sigma_col": "sigma_gross",
@@ -287,7 +280,7 @@ def main() -> None:
         },
         {
             "name": "Sandwich attacks",
-            "path": _pick_tidy_path(mev_out, "sandwich_attacks_tidy"),
+            "path": discover_tidy_path(mev_out, "sandwich_attacks_tidy"),
             "origin_col": "origin",
             "pattern_col": "pattern_type",
             "sigma_col": "sigma_gross",
@@ -296,7 +289,7 @@ def main() -> None:
         },
         {
             "name": "Reverse back-runs",
-            "path": _pick_tidy_path(mev_out, "reverse_backruns_tidy"),
+            "path": discover_tidy_path(mev_out, "reverse_backruns_tidy"),
             "origin_col": "arb_origin",
             "pattern_col": "reverse_label",
             "sigma_col": "sigma_gross",

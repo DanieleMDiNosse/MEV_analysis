@@ -55,23 +55,22 @@ from typing import Dict, List, Optional, Sequence, TypedDict
 
 import pandas as pd
 
+from mev_pipeline.paths import DATA_DIR, REPO_ROOT
+from mev_pipeline.rpc import (
+    DEFAULT_RPC_URLS,
+    build_mainnet_rpc_line,
+    create_mainnet_web3,
+    load_json_checkpoint,
+    save_json_checkpoint,
+)
+from mev_pipeline.validation import canonical_missing_text_mask
+
 # Optional/heavy dependencies (`web3`, `eth_defi`) are imported lazily so that
 # `python scripts/add_origin.py --help` works even before installing them.
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-
-# Default RPCs are public and rate-limited; override by setting `MEV_RPC_URLS`
-# (space-separated list; same format used by eth-defi multi-provider) or
-# `WEB3_PROVIDER_URI` (single endpoint).
-DEFAULT_RPC_URLS: Sequence[str] = (
-    "https://eth.llamarpc.com",
-    "https://rpc.ankr.com/eth",
-)
-
-DEFAULT_INPUT_CSV = REPO_ROOT / "data" / "processed" / "univ3_pool_events_with_running_state.csv"
-DEFAULT_OUTPUT_CSV = REPO_ROOT / "data" / "processed" / "univ3_pool_events_with_origin.csv"
-DEFAULT_CHECKPOINT = REPO_ROOT / "data" / "checkpoints" / "origin_fetch_checkpoint.json"
+DEFAULT_INPUT_CSV = DATA_DIR / "processed" / "univ3_pool_events_with_running_state.csv"
+DEFAULT_OUTPUT_CSV = DATA_DIR / "processed" / "univ3_pool_events_with_origin.csv"
+DEFAULT_CHECKPOINT = DATA_DIR / "checkpoints" / "origin_fetch_checkpoint.json"
 
 
 class Checkpoint(TypedDict):
@@ -101,19 +100,7 @@ def _build_mainnet_config(urls: Sequence[str], *, timeout: float = 5.0) -> str:
     - We probe `eth_chainId` to ensure we are on mainnet (chain_id == 1).
     - If none are reachable, we raise to avoid silently running on the wrong network.
     """
-    from web3 import Web3
-
-    ok: List[str] = []
-    for url in urls:
-        try:
-            tmp = Web3(Web3.HTTPProvider(url, request_kwargs={"timeout": timeout}))
-            if tmp.eth.chain_id == 1:
-                ok.append(url)
-        except Exception:
-            continue
-    if not ok:
-        raise RuntimeError("No Ethereum mainnet endpoints are reachable.")
-    return " ".join(ok)
+    return build_mainnet_rpc_line(urls, timeout=timeout)
 
 
 def _get_web3() -> Web3:
@@ -130,17 +117,7 @@ def _get_web3() -> Web3:
     - Uses `MEV_RPC_URLS` (space-separated) or `WEB3_PROVIDER_URI` (single endpoint) if set;
       otherwise probes `DEFAULT_RPC_URLS`.
     """
-    rpc_line = os.environ.get("MEV_RPC_URLS") or os.environ.get("WEB3_PROVIDER_URI")
-    from eth_defi.provider.multi_provider import create_multi_provider_web3
-
-    if rpc_line and rpc_line.strip():
-        w3 = create_multi_provider_web3(rpc_line.strip(), request_kwargs={"timeout": 30.0})
-    else:
-        rpc_line = _build_mainnet_config(DEFAULT_RPC_URLS)
-        w3 = create_multi_provider_web3(rpc_line, request_kwargs={"timeout": 30.0})
-    if w3.eth.chain_id != 1:
-        raise RuntimeError(f"Connected chain is not Ethereum mainnet (chain_id={w3.eth.chain_id}).")
-    return w3
+    return create_mainnet_web3(default_urls=DEFAULT_RPC_URLS, request_timeout=30.0)
 
 
 def _load_checkpoint(path: Path) -> Checkpoint:
@@ -161,12 +138,10 @@ def _load_checkpoint(path: Path) -> Checkpoint:
     -----
     - Older formats may store `processed_rows`; we map it to `processed_tx_count`.
     """
-    if not path.exists():
-        return {"processed_tx_count": 0, "pending_tx_hashes": [], "tx_cache": {}}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        data = {}
+    data = load_json_checkpoint(
+        path,
+        defaults={"processed_tx_count": 0, "pending_tx_hashes": [], "tx_cache": {}},
+    )
     return {
         "processed_tx_count": int(data.get("processed_tx_count", data.get("processed_rows", 0)) or 0),
         "pending_tx_hashes": list(data.get("pending_tx_hashes", []) or []),
@@ -194,12 +169,14 @@ def _save_checkpoint(path: Path, processed_tx_count: int, pending_tx_hashes: Lis
     None
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
+    save_json_checkpoint(
+        path,
+        {
         "processed_tx_count": int(processed_tx_count),
         "pending_tx_hashes": pending_tx_hashes,
         "tx_cache": tx_cache,
-    }
-    path.write_text(json.dumps(payload), encoding="utf-8")
+        },
+    )
     print(f"  💾 Checkpoint saved — processed {processed_tx_count} / total so far")
 
 
@@ -217,10 +194,7 @@ def _canonical_missing_mask(series: pd.Series) -> pd.Series:
     pd.Series
         Boolean mask (True where origin is missing/empty).
     """
-    if series.dtype == object:
-        s = series.astype(str)
-        return series.isna() | (s.str.len() == 0) | (s.str.lower().isin(["none", "nan"]))
-    return series.isna()
+    return canonical_missing_text_mask(series)
 
 
 def _determine_work(df: pd.DataFrame) -> List[str]:
