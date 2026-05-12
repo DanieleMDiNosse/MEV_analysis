@@ -222,6 +222,29 @@ def _determine_work(df: pd.DataFrame) -> List[str]:
     return df.loc[mask_missing, "transactionHash"].astype(str).unique().tolist()
 
 
+def _resume_pending_worklist(checkpoint: Checkpoint) -> List[str]:
+    """
+    Return checkpoint pending hashes as a zero-based worklist.
+
+    Parameters
+    ----------
+    checkpoint:
+        Parsed checkpoint payload with `pending_tx_hashes` and progress metadata.
+
+    Returns
+    -------
+    list[str]
+        Remaining transaction hashes that still need origin enrichment.
+
+    Notes
+    -----
+    The checkpoint writer stores `pending_tx_hashes` as the remaining suffix of
+    the previous worklist. On resume, that suffix is already a fresh worklist, so
+    the old `processed_tx_count` must not be reused as an index into it.
+    """
+    return list(checkpoint.get("pending_tx_hashes", []) or [])
+
+
 def _fetch_transaction_origin(w3: Web3, tx_hash: str, tx_cache: Dict[str, Optional[str]], *, retry_count: int = 3) -> Optional[str]:
     """
     Fetch tx sender (`from`) for a transaction hash.
@@ -376,10 +399,15 @@ def main() -> None:
         df = pd.read_csv(in_path, low_memory=False)
 
     # Determine worklist (either from checkpoint or fresh scan).
-    if checkpoint.get("pending_tx_hashes"):
-        work_tx_hashes = list(checkpoint["pending_tx_hashes"])
-        start_index = int(checkpoint.get("processed_tx_count", 0))
-        print(f"🔁 Resuming from checkpoint: {start_index} processed / {len(work_tx_hashes)} pending")
+    pending_tx_hashes = _resume_pending_worklist(checkpoint)
+    if pending_tx_hashes:
+        work_tx_hashes = pending_tx_hashes
+        previous_processed = int(checkpoint.get("processed_tx_count", 0))
+        start_index = 0
+        print(
+            "🔁 Resuming from checkpoint: "
+            f"{previous_processed} processed before checkpoint / {len(work_tx_hashes)} pending"
+        )
     else:
         work_tx_hashes = _determine_work(df)
         start_index = 0

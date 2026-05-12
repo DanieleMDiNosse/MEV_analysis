@@ -37,6 +37,9 @@ if str(SCRIPT_ROOT) not in sys.path:
 from mev_pipeline.paths import discover_tidy_path
 
 
+DEFAULT_FEE_BPS = 5.0
+
+
 def _to_float(x: Any) -> Optional[float]:
     """Parse a float from CSV field, returning None for blanks/unparseable values."""
     if x is None:
@@ -221,7 +224,7 @@ def summarize_file(
 def _write_csv(path: Path, rows: List[Dict[str, Any]], fieldnames: List[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         for r in rows:
             w.writerow({k: r.get(k, "") for k in fieldnames})
@@ -240,14 +243,15 @@ def _write_markdown_summary(path: Path, metrics_rows: List[Dict[str, Any]]) -> N
         return str(x)
 
     lines = []
-    lines.append("| Dataset | Rows | Unique origins | σ p50 | σ p90 | Profit p50 | Profit p90 |")
-    lines.append("|---|---:|---:|---:|---:|---:|---:|")
+    lines.append("| Dataset | Input file | Rows | Unique origins | σ p50 | σ p90 | Profit p50 | Profit p90 |")
+    lines.append("|---|---|---:|---:|---:|---:|---:|---:|")
     for r in metrics_rows:
         lines.append(
             "| "
             + " | ".join(
                 [
                     fmt(r.get("dataset")),
+                    fmt(r.get("path")),
                     fmt(r.get("n_rows")),
                     fmt(r.get("n_unique_origins")),
                     fmt(r.get("sigma_p50")),
@@ -263,15 +267,34 @@ def _write_markdown_summary(path: Path, metrics_rows: List[Dict[str, Any]]) -> N
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def main() -> None:
-    repo_root = Path(__file__).resolve().parents[2]
-    mev_out = repo_root / "mev_out"
-    docs_tables = repo_root / "docs" / "assets" / "tables"
+def _report_input_configs(mev_out: Path, *, fee_bps: float = DEFAULT_FEE_BPS) -> List[Dict[str, Any]]:
+    """
+    Build the tidy CSV input configuration for report tables.
 
-    inputs = [
+    Parameters
+    ----------
+    mev_out:
+        Directory containing detector tidy CSV outputs.
+    fee_bps:
+        Canonical fee tier in basis points. The report defaults to the 5 bps
+        files and only falls back to legacy names when canonical files are
+        absent.
+
+    Returns
+    -------
+    list of dict
+        Dataset labels, selected input paths, and column mappings used by
+        `summarize_file`.
+
+    Notes
+    -----
+    The explicit fee tier keeps the public report from mixing old unsuffixed
+    snapshots with the current canonical detector outputs.
+    """
+    return [
         {
             "name": "JIT cycles",
-            "path": discover_tidy_path(mev_out, "jit_cycles_tidy"),
+            "path": discover_tidy_path(mev_out, "jit_cycles_tidy", fee_value=fee_bps),
             "origin_col": "origin",
             "pattern_col": "pattern_type",
             "sigma_col": "sigma_gross",
@@ -280,7 +303,7 @@ def main() -> None:
         },
         {
             "name": "Sandwich attacks",
-            "path": discover_tidy_path(mev_out, "sandwich_attacks_tidy"),
+            "path": discover_tidy_path(mev_out, "sandwich_attacks_tidy", fee_value=fee_bps),
             "origin_col": "origin",
             "pattern_col": "pattern_type",
             "sigma_col": "sigma_gross",
@@ -289,7 +312,7 @@ def main() -> None:
         },
         {
             "name": "Reverse back-runs",
-            "path": discover_tidy_path(mev_out, "reverse_backruns_tidy"),
+            "path": discover_tidy_path(mev_out, "reverse_backruns_tidy", fee_value=fee_bps),
             "origin_col": "arb_origin",
             "pattern_col": "reverse_label",
             "sigma_col": "sigma_gross",
@@ -297,6 +320,39 @@ def main() -> None:
             "extra_bool_cols": ("viable_sigma", "reverted", "near_target"),
         },
     ]
+
+
+def build_report_assets(repo_root: Path, *, fee_bps: float = DEFAULT_FEE_BPS) -> None:
+    """
+    Build report CSV and Markdown tables from canonical tidy MEV outputs.
+
+    Parameters
+    ----------
+    repo_root:
+        Repository root containing `mev_out/` and `docs/assets/tables/`.
+    fee_bps:
+        Canonical fee tier in basis points used to select `*_tidy_<fee>.csv`
+        inputs. The default is 5 bps.
+
+    Returns
+    -------
+    None
+        Writes `summary_metrics.csv`, `summary_metrics.md`, and
+        `top_origins.csv` under `docs/assets/tables/`.
+
+    Notes
+    -----
+    Missing datasets are skipped. If a canonical fee-suffixed file is present
+    next to an older unsuffixed file, the canonical file is used.
+
+    Examples
+    --------
+    >>> build_report_assets(Path("."))
+    """
+    mev_out = repo_root / "mev_out"
+    docs_tables = repo_root / "docs" / "assets" / "tables"
+
+    inputs = _report_input_configs(mev_out, fee_bps=fee_bps)
 
     metrics_rows: List[Dict[str, Any]] = []
     top_origin_rows: List[Dict[str, Any]] = []
@@ -379,6 +435,11 @@ def main() -> None:
             top_origin_rows,
             fieldnames=["dataset", "kind", "key", "count"],
         )
+
+
+def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    build_report_assets(repo_root)
 
 
 if __name__ == "__main__":

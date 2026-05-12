@@ -12,6 +12,7 @@
 \usepackage{xcolor}
 \usepackage{url}
 \usepackage{booktabs}
+\usepackage{longtable}
 \usepackage{tabularx}
 \usepackage{graphicx}
 \usepackage{tikz}
@@ -34,209 +35,297 @@
   \dag Corresponding author. Email: \texttt{daniele.dinosse@sns.it}
 \end{center}
 \begin{abstract}
-Maximal extractable value (MEV) arises when transaction ordering around user swaps can be exploited. We develop a 
-simple Uniswap v3 framework that compares the profitability of back-running arbitrage, sandwich attacks, just-in-time 
-(JIT) liquidity provision, and a mixed JIT+sandwich bundle as a function of swap size, fee tier, and slippage tolerance. 
-Under a single-tick approximation we derive profit ceilings (hence bribe bounds) and show that slippage constraints cap 
-the optimal front-run, generating sharp regime transitions: for swaps below a fee-scale threshold the optimal bundle is 
-pure JIT, while above it mixed strategies can dominate, especially in higher-fee pools. Using on-chain data from the 
-USDC--WETH 0.05\% pool in 2023, we evaluate the formulas event by event with observed bundle parameters and then 
-separate gas costs, tick crossing, and calldata-slippage coverage. The observed deviations are consistent with 
-event-specific parameter choices, tick crossings, discrete liquidity, and non-optimal execution rather than with a 
-point-prediction interpretation of the model.
+Maximal extractable value (MEV) arises when transaction ordering around user swaps can be exploited. We develop a
+simple Uniswap v3 framework that compares the profitability of back-running arbitrage, sandwich attacks, just-in-time
+(JIT) liquidity provision, and a mixed JIT+sandwich bundle as a function of swap size, fee tier, and slippage tolerance.
+Under a single-tick approximation we derive profit ceilings (hence bribe bounds) and show that slippage constraints cap
+the optimal front-run, generating sharp regime transitions: for swaps below a fee-scale threshold the optimal bundle is
+pure JIT, while above it mixed strategies can dominate, especially in higher-fee pools. Using on-chain data from the
+USDC--WETH 0.05\% pool in 2023, we evaluate the formulas event by event with observed bundle parameters and then
+separate gas costs, tick crossing, and calldata-slippage coverage. Because decoded slippage is only partially available,
+the empirical comparison reports both a full-sample observed-parameter benchmark and a complete-parameter subsample that
+also uses decoded event-level slippage tolerance. The observed deviations are consistent with event-specific parameter
+choices, tick crossings, discrete liquidity, and non-optimal execution rather than with a point-prediction interpretation
+of the model.
 \end{abstract}
 % TODO: talk about OFAC-regulated relays (mevwatch.info)
 
 \section{Introduction}
 \label{sec:mev}
 
-Maximal Extractable Value (MEV) is the surplus that can be captured by controlling transaction inclusion, ordering, and 
+Maximal Extractable Value (MEV) is the surplus that can be captured by controlling transaction inclusion, ordering, and
 selective execution in blockchain systems. The term was originally introduced as \emph{Miner Extractable Value} \cite{flashboys}, but the underlying logic is broader than mining: whenever pending transactions can be observed, delayed, bundled, rerouted, or privately sequenced, the right to decide execution becomes economically valuable. Builders, validators, sequencers, block engines, wallets, routers, and cross-chain arbitrageurs can therefore all intermediate MEV, even when the system has no public mempool in the Ethereum sense.
 
-This is a general market-microstructure phenomenon rather than a single Ethereum-specific anomaly. Blockchain trading is 
+This is a general market-microstructure phenomenon rather than a single Ethereum-specific anomaly. Blockchain trading is
 executed in discrete state transitions, and value can be extracted whenever a participant has privileged access to order
-flow or privileged control over sequencing. Some forms of MEV, such as back-running arbitrage, can restore price 
-consistency across venues and may be welfare-improving. Others, such as sandwich attacks, are redistributive and worsen 
-user execution. Just-in-time (JIT) liquidity is more ambiguous: it can improve execution for the immediate trader while 
-diverting fee income away from passive liquidity providers \cite{capponi2023paradox}. The common feature is not the 
+flow or privileged control over sequencing. Some forms of MEV, such as back-running arbitrage, can restore price
+consistency across venues and may be welfare-improving. Others, such as sandwich attacks, are redistributive and worsen
+user execution. Just-in-time (JIT) liquidity is more ambiguous: it can improve execution for the immediate trader while
+diverting fee income away from passive liquidity providers \cite{capponi2023paradox}. The common feature is not the
 institutional identity of the actor, but the fact that market intermediation becomes a programmable ordering game.
 
-The architecture of the chain determines how this game is played. Public mempools, private relays, leader-forwarding 
-systems, centralized sequencers, and cross-chain settlement routes expose transactions to different actors and allocate 
-ordering rights in different ways. MEV should therefore be studied as a feature of how blockchains handle transactions 
-before final settlement: who sees the order first, who can reorder it, whether priority is auctioned explicitly, and 
+The architecture of the chain determines how this game is played. Public mempools, private relays, leader-forwarding
+systems, centralized sequencers, and cross-chain settlement routes expose transactions to different actors and allocate
+ordering rights in different ways. MEV should therefore be studied as a feature of how blockchains handle transactions
+before final settlement: who sees the order first, who can reorder it, whether priority is auctioned explicitly, and
 where monitoring or sanctions can be applied.
 
-This paper studies that general problem in a specific environment: large swaps on Uniswap v3 on Ethereum. We focus on 
-four patterns that are both empirically important and analytically tractable: back-running arbitrage, sandwich attacks, 
-just-in-time liquidity provision, and a mixed JIT+sandwich bundle. Under a single-tick approximation of Uniswap v3, 
-we derive simple profit expressions that clarify how profitability depends on the pool fee tier, the user's slippage 
-tolerance, and the size of the swap. Throughout the paper, these profits are interpreted as upper bounds on the bribes 
+This paper studies that general problem in a specific environment: large swaps on Uniswap v3 on Ethereum. We focus on
+four patterns that are both empirically important and analytically tractable: back-running arbitrage, sandwich attacks,
+just-in-time liquidity provision, and a mixed JIT+sandwich bundle. Under a single-tick approximation of Uniswap v3,
+we derive simple profit expressions that clarify how profitability depends on the pool fee tier, the user's slippage
+tolerance, and the size of the swap. Throughout the paper, these profits are interpreted as upper bounds on the bribes
 that a searcher can rationally pay for inclusion while remaining profitable.
 
 
 \paragraph{Paper organization.}
-Section~\ref{sec:architectures} presents the main blockchain architectures relevant for MEV and explains how transactions 
-are handled across Ethereum, Solana, BNB Chain, rollups, and cross-chain execution. The next subsection introduces 
-the MEV strategies studied in the paper together with their closest analogues in traditional finance. Section~3 derives 
-profit expressions for JIT liquidity provision, back-running arbitrage, sandwich attacks, and a mixed JIT+sandwich 
-strategy in Uniswap v3, and interprets these profits as bounds on feasible bribes. Section~4 compares these 
+Section~\ref{sec:architectures} presents the main blockchain architectures relevant for MEV and explains how transactions
+are handled across Ethereum, Solana, BNB Chain, rollups, and cross-chain execution. The next subsection introduces
+the MEV strategies studied in the paper together with their closest analogues in traditional finance. Section~3 derives
+profit expressions for JIT liquidity provision, back-running arbitrage, sandwich attacks, and a mixed JIT+sandwich
+strategy in Uniswap v3, and interprets these profits as bounds on feasible bribes. Section~4 compares these
 theoretical ceilings with realized on-chain profits in the USDC--WETH 0.05\% pool in 2023 as a diagnostic exercise,
-then adds event-level, gas-only, tick-crossing, and slippage-coverage checks. Appendix~A collects 
+then adds event-level, gas-only, tick-crossing, and slippage-coverage checks. Appendix~A collects
 tick-aware execution rules for Uniswap v3 that relax the single-tick approximation used in the main text.
 
 \paragraph{Glossary of on-chain terms.}
-Table~\ref{tab:onchain_glossary} collects a few technical terms that recur throughout the paper and gives a short
-plain-language explanation of each one.
+Table~\ref{tab:onchain_glossary} collects technical terms that recur throughout the paper and gives a short
+plain-language explanation of each one for non-specialist readers.
 
-\begin{table}[H]
-\centering
-\footnotesize
+{\footnotesize
 \setlength{\tabcolsep}{5pt}
-\renewcommand{\arraystretch}{1.15}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}X@{}}
+\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{\dimexpr\linewidth-3.6cm-2\tabcolsep\relax}@{}}
+\caption{Plain-language glossary for core on-chain terminology used in the paper.}
+\label{tab:onchain_glossary}\\
 \toprule
 Term & Simple meaning \\
 \midrule
-Atomic execution & All steps inside a transaction happen together as one indivisible operation: either every step succeeds, or the whole transaction is cancelled and the blockchain state goes back to what it was before. \\
-Smart contract & A program stored on the blockchain that executes automatically when called. DeFi protocols are built from smart contracts that enforce trading, lending, and settlement rules in code. \\
-DeFi protocol & A smart-contract application that provides financial services on-chain, such as trading, lending, borrowing, or derivatives, without relying on a traditional centralized intermediary. \\
-Mempool & The waiting area where not-yet-confirmed transactions sit before they are included in a block. Actors who can observe this flow may try to reorder or react to those transactions. \\
-Oracle & A mechanism that supplies external data to a smart contract, most often a price. If the oracle is slow, manipulable, or based on a thin market, it can create profitable attack opportunities. \\
-Automated market maker (AMM) & A trading protocol that prices swaps with a rule based on the pool's token reserves instead of matching buyers and sellers through a traditional order book. Uniswap is the canonical example. \\
-Swap / Mint / Burn & A \emph{swap} exchanges one token for another. A \emph{mint} adds liquidity to a pool and creates an LP position. A \emph{burn} removes liquidity from that position and returns the underlying tokens plus accrued fees. \\
-Bundle & A group of transactions that is submitted as a coordinated package with a chosen internal order, so the transactions are intended to be executed together in the same block. \\
+\endfirsthead
+\toprule
+Term & Simple meaning \\
+\midrule
+\endhead
+\midrule
+\multicolumn{2}{r@{}}{\footnotesize Continued on next page} \\
+\endfoot
 \bottomrule
-\end{tabularx}
-\caption{Plain-language glossary for core on-chain terminology used in the paper.}
-\label{tab:onchain_glossary}
-\end{table}
+\endlastfoot
+Active liquidity & Liquidity whose chosen price range currently contains the pool price. Only active liquidity affects swap execution and earns swap fees. \\
+Atomic execution & All steps inside a transaction happen together as one indivisible operation: either every step succeeds, or the whole transaction is cancelled and the blockchain state goes back to what it was before. \\
+Automated market maker (AMM) & A trading protocol that prices swaps with a rule based on the pool's token reserves instead of matching buyers and sellers through a traditional order book. Uniswap is the canonical example. \\
+Back-run & A transaction placed immediately after another transaction or set of transactions. In this paper, a back-run often trades in the opposite direction after a user swap has moved the pool price. \\
+Base fee & The part of an Ethereum transaction fee that is set by the protocol under EIP-1559 and burned rather than paid to the block producer. \\
+Block & A batch of transactions that is ordered, executed, and added to the blockchain as one update to the shared state. \\
+Block builder & A specialized actor that assembles candidate Ethereum blocks, chooses transaction ordering, and bids to have its block accepted by the selected proposer. \\
+Block engine & An off-chain routing service, such as Jito's infrastructure on Solana, that receives bundles from searchers and forwards profitable or policy-compliant bundles to participating validators. \\
+Bridge & Infrastructure that moves assets or messages between blockchains. Bridge delays and risks matter for cross-chain MEV because price opportunities can disappear while assets are in transit. \\
+Bribe / tip & A payment offered for priority, inclusion, or a preferred ordering. In Ethereum PBS this can be a direct transfer or priority-fee payment; on Solana bundle systems it is often called a tip. \\
+Bundle & A group of transactions that is submitted as a coordinated package with a chosen internal order, so the transactions are intended to be executed together in the same block. \\
+Burn & A Uniswap liquidity action that removes all or part of an LP position and returns the underlying tokens plus accrued fees. Burns do not move the pool price by themselves. \\
+Calldata & The input data attached to an Ethereum transaction. For swaps, calldata can encode router choices, token paths, recipient addresses, deadlines, and minimum-output or maximum-input constraints. \\
+Centralized exchange (CEX) & A trading venue operated by a company or intermediary, such as Binance or Coinbase. CEX prices are often used as external references for on-chain arbitrage or hedging. \\
+Coinbase transfer & A direct payment to the block producer's fee recipient address. Despite the name, this is unrelated to the Coinbase exchange and is commonly used as an explicit MEV payment. \\
+Concentrated liquidity & The Uniswap v3 design in which liquidity providers choose a price range instead of supplying liquidity across all prices. This makes liquidity more capital efficient but creates tick-specific execution effects. \\
+Consensus & The protocol process by which validators agree on the next valid block and the canonical chain history. \\
+Constant-product rule & The AMM pricing rule in which the product of the two reserves is preserved after accounting for fees. Within one Uniswap v3 tick, virtual reserves follow this rule. \\
+Cross-chain MEV & MEV that depends on execution across multiple blockchains, bridges, or liquidity venues rather than on a single chain's transaction queue. \\
+Decentralized exchange (DEX) & An on-chain trading venue implemented with smart contracts. Users trade directly against the protocol's liquidity rather than through a centralized operator. \\
+DeFi protocol & A smart-contract application that provides financial services on-chain, such as trading, lending, borrowing, or derivatives, without relying on a traditional centralized intermediary. \\
+Direct transfer & An explicit on-chain payment included in a transaction or bundle, often used to pay a builder, proposer, or validator for inclusion. \\
+Event-level diagnostic & An empirical check that evaluates each detected on-chain event using its own observed parameters rather than comparing all observations to one common calibration. \\
+Exclusive order flow (EOF) & Transaction flow that is sent privately to a limited set of wallets, builders, relays, or auctions instead of being broadcast to the public mempool. The first party to see it may be able to internalize its MEV. \\
+Fee tier & The swap fee charged by a Uniswap pool, such as 0.01\%, 0.05\%, 0.3\%, or 1\%. Higher fee tiers make some strategies more expensive and give liquidity providers more fee income. \\
+Fee accrual & The process by which swap fees are assigned to LP positions in proportion to their share of active liquidity. Accrued fees are realized when the position is collected or burned. \\
+Fee-on-input & A fee convention in which the pool withholds the fee from the trader's input token before updating the price. The formulas write the effective input as \(r\) times the raw input, where \(r=1-f\). \\
+Flash loan & An uncollateralized loan that must be borrowed, used, and repaid inside the same transaction. If repayment fails, the whole transaction reverts, so the lender is not left with credit exposure. \\
+Flashblocks & A Base block-building design that subdivides block construction into very short intervals, changing who sees and orders transactions before final publication. \\
+Front-run & A transaction placed immediately before a target transaction. In a sandwich, the front-run moves the pool price against the user before the user's swap executes. \\
+Gas & The resource unit used to pay for computation and storage in Ethereum-style chains. Higher gas payments can make a transaction more attractive for inclusion but reduce the searcher's net profit. \\
+Gulf Stream & Solana's transaction-forwarding design, in which transactions are routed toward upcoming leaders instead of waiting in a broadly visible public mempool. \\
+Hedging & Taking an offsetting position, often on another venue, to reduce the price risk created by an on-chain strategy. JIT liquidity providers may hedge because they temporarily take the other side of the user's swap. \\
+Inclusion & The act of placing a transaction or bundle into a block. MEV profits are only realized if the relevant transactions are included in the intended order. \\
+Inventory & The tokens or assets a trader already holds on a venue or chain. Cross-chain arbitrage often requires inventory to be pre-positioned because bridge transfers are too slow. \\
+Jito & A Solana infrastructure stack that provides a block engine and bundle-routing channel used by searchers and validators. \\
+Just-in-Time (JIT) liquidity & A strategy in which a searcher adds concentrated liquidity immediately before a large swap, collects a share of the swap fees, and removes the liquidity immediately afterward. \\
+Layer 1 / Layer 2 & A layer-1 chain, such as Ethereum mainnet, provides base settlement and consensus. A layer-2 system, such as a rollup, executes transactions elsewhere and posts data or proofs back to the layer 1. \\
+Leader & The Solana validator scheduled to produce an upcoming block. Leaders have privileged visibility and ordering power over transactions routed to them. \\
+Liquidity pool & A smart contract holding two or more tokens that traders can swap against. In an AMM, the pool's reserves determine the execution price. \\
+Liquidity multiple & The model's measure of how large a temporary JIT position is relative to existing active liquidity. For example, \(\alpha=1\) means the searcher doubles active liquidity and owns half of the active range. \\
+Liquidity provider (LP) & A user or bot that deposits tokens into a liquidity pool and earns fees from trades that use that liquidity. Passive LPs keep liquidity available over time; JIT LPs provide it briefly around a target trade. \\
+Liquidity taker (LT) & A trader whose swap consumes liquidity from a pool. In this paper the large user swap targeted by MEV strategies is the liquidity-taking trade. \\
+Maximal Extractable Value (MEV) & The surplus that can be captured by controlling transaction inclusion, ordering, or execution around other users' transactions. \\
+Mempool & The waiting area where not-yet-confirmed transactions sit before they are included in a block. Actors who can observe this flow may try to reorder or react to those transactions. \\
+MEV-Boost & The widely used Ethereum PBS middleware in which builders send candidate block headers and bids through relays, and proposers choose among them. \\
+Mint & A Uniswap liquidity action that creates or increases an LP position by depositing the required tokens for a chosen price range. \\
+Mixed JIT+sandwich bundle & A bundle that combines a sandwich front-run/back-run with temporary JIT liquidity, allowing the searcher to capture both price-impact profit and part of the victim swap's fee income. \\
+Oracle & A mechanism that supplies external data to a smart contract, most often a price. If the oracle is slow, manipulable, or based on a thin market, it can create profitable attack opportunities. \\
+Order flow & The stream of user transactions or trading requests before they are executed. Who sees order flow first is central to MEV. \\
+Order-flow auction & A mechanism that sells or allocates access to transaction flow, often letting builders or searchers compete for the right to execute around it. \\
+Passive liquidity & Liquidity that remains in a pool over time and is exposed to ordinary trading, price movements, and adverse selection, unlike JIT liquidity that appears only around a target trade. \\
+Pool reserves & The token balances available inside an AMM pool. In the simplified constant-product view, reserves determine how much output a swap receives. \\
+Price impact & The change in the execution price caused by a trade consuming liquidity from a pool. Larger trades and thinner liquidity create larger price impact. \\
+Priority fee & The part of an Ethereum transaction fee paid to the block producer as a tip for inclusion. Searchers can use priority fees to compete for ordering. \\
+Priority-gas auction & Competition in the public mempool where searchers raise gas tips to obtain earlier inclusion or a preferred transaction position. \\
+Private mempool & A transaction queue visible only to a restricted actor, such as a sequencer or builder, rather than to the whole network. \\
+Private RPC endpoint & An RPC submission route that sends transactions directly to a private intermediary, builder, or protection service instead of broadcasting them through the public mempool. \\
+Proposer & The Ethereum validator selected by consensus to propose the next block. Under PBS, the proposer usually chooses among blocks built by specialized builders. \\
+Proposer--Builder Separation (PBS) & An Ethereum architecture that separates the validator who proposes a block from the builder who constructs the block and chooses transaction ordering. \\
+Relay & An intermediary in MEV-Boost that receives candidate blocks from builders, checks them, and passes bids or headers to proposers. \\
+Revert & A failed Ethereum-style transaction outcome in which state changes are undone. Users may still pay gas for the failed attempt, but the intended swap or contract action does not settle. \\
+Rollup & A layer-2 blockchain that executes transactions off Ethereum mainnet and later posts data or proofs back to Ethereum. Rollups often have centralized or restricted sequencers. \\
+Router & A smart contract or wallet service that chooses how to route a user's trade across pools, aggregators, or private execution paths. \\
+RPC node & A server that exposes a blockchain's remote procedure call interface, so wallets, bots, and applications can read chain data and submit transactions to the network. RPC operators may see transaction flow before it reaches block producers or public routing channels. \\
+Sandwich attack & A strategy in which the searcher trades before and after a user's visible swap, worsening the user's execution and capturing part of the induced price movement. \\
+Searcher & A bot operator or trading firm that scans order flow and blockchain state for profitable MEV opportunities, then submits transactions or bundles to capture them. \\
+Sequencer & The actor, common on rollups, that receives user transactions, orders them, executes them, and later posts the result or data to a settlement chain. \\
+Settlement & The point at which executed transactions become part of the accepted chain state. Before settlement, ordering and inclusion can still be contested. \\
+Single-tick approximation & A simplifying assumption that every relevant swap leg stays inside one Uniswap v3 tick, so active liquidity is constant and the formulas reduce to constant-product updates. \\
+Slippage tolerance & The maximum execution deterioration a user allows before her transaction reverts, often implemented through a minimum-output or maximum-input condition. \\
+Smart contract & A program stored on the blockchain that executes automatically when called. DeFi protocols are built from smart contracts that enforce trading, lending, and settlement rules in code. \\
+Solver & An off-chain actor that finds and executes a route for a user intent or cross-chain trade, often using its own inventory and execution infrastructure. \\
+Square-root price & The Uniswap v3 price variable \(S=\sqrt{P}\). It is useful because token amounts and liquidity changes have simple formulas in terms of \(S\) within a tick. \\
+Swap & A trade that exchanges one token for another through a pool, router, or exchange. In Uniswap, swaps are the actions that move the pool price. \\
+Tick boundary & The edge of a Uniswap v3 price interval. When price reaches a boundary, active liquidity can change before execution continues in the next tick. \\
+Tick / tick range & A discrete price interval in Uniswap v3. Liquidity is active only when the current price lies inside the LP's chosen tick range. \\
+Tick crossing & A swap moving the price across one or more tick boundaries. Crossing a tick can change active liquidity, so single-tick formulas become only an approximation. \\
+Timeboost & Arbitrum's express-lane auction for ordering priority on top of the sequencer, making part of transaction ordering an explicit auction. \\
+Transaction & A signed instruction submitted to a blockchain, such as a token transfer, swap, mint, burn, or smart-contract call. \\
+Uniswap v3 & A decentralized exchange protocol whose pools use concentrated liquidity and fee tiers. Its tick structure is central to the paper's JIT and sandwich analysis. \\
+Validator & A node participating in consensus by checking blocks and, when selected, proposing or producing blocks. Validators can receive MEV payments directly or through intermediaries. \\
+Virtual reserves & The reserve-like quantities implied by Uniswap v3's active liquidity and square-root price inside a tick. They allow within-tick execution to be treated like a constant-product AMM. \\
+Victim swap & The user swap targeted or used by a searcher. The term indicates the swap around which a bundle is built, although in pure JIT the user may receive better execution rather than being harmed. \\
+\end{longtable}
+}
 
 \subsection{MEV strategies and traditional market analogues}
 
-This subsection introduces the strategies analyzed later in the paper and clarifies their closest analogues in 
-traditional finance. The objective is not to force a one-to-one mapping between DeFi and TradFi institutions. 
-Rather, for each on-chain strategy we ask which familiar market function it most closely resembles---cross-venue 
-arbitrage, trading ahead of predictable order flow, or opportunistic liquidity supply---and then highlight where 
-the analogy breaks down because of atomic execution, public observability, or protocol design. For a broad survey 
+This subsection introduces the strategies analyzed later in the paper and clarifies their closest analogues in
+traditional finance. The objective is not to force a one-to-one mapping between DeFi and TradFi institutions.
+Rather, for each on-chain strategy we ask which familiar market function it most closely resembles---cross-venue
+arbitrage, trading ahead of predictable order flow, or opportunistic liquidity supply---and then highlight where
+the analogy breaks down because of atomic execution, public observability, or protocol design. For a broad survey
 of the MEV landscape, see \cite{materwala2024maximal}.
 
-We restrict attention to the four patterns studied later in the paper. Flash loans are discussed first because they 
-are an important execution primitive, but they are not treated as a separate strategy in the profit comparison. By the 
-same token, protocol exploits based on oracle failures, governance attacks, or liquidation races are important parts of 
+We restrict attention to the four patterns studied later in the paper. Flash loans are discussed first because they
+are an important execution primitive, but they are not treated as a separate strategy in the profit comparison. By the
+same token, protocol exploits based on oracle failures, governance attacks, or liquidation races are important parts of
 the broader MEV landscape, but they lie outside the scope of the present model.
 
 \subsubsection{Flash loans as an execution primitive}
 \label{subsec:flashloans}
 
-A flash loan allows an Ethereum user to borrow a potentially large amount of on-chain liquidity without posting 
-collateral, provided that the borrowing, use of funds, and repayment all occur within the same transaction. If 
-repayment fails, the entire transaction reverts. From the lender's perspective, there is therefore no residual credit 
+A flash loan allows an Ethereum user to borrow a potentially large amount of on-chain liquidity without posting
+collateral, provided that the borrowing, use of funds, and repayment all occur within the same transaction. If
+repayment fails, the entire transaction reverts. From the lender's perspective, there is therefore no residual credit
 exposure once the transaction is finalized.
 
-Flash loans matter because they relax capital constraints. They can finance arbitrage, sandwiching, and more complex 
-multi-leg bundles without requiring the searcher to hold the relevant inventory ex ante or any kind of collateral. In 
-that sense, they are better understood as a \emph{financing technology} than as a distinct MEV strategy. They are also 
-frequently used in exploit-driven attacks that manipulate a thin on-chain price and then monetize the distortion against 
-a protocol that treats that price as informative. Those episodes, however, depend on oracle design or contract 
+Flash loans matter because they relax capital constraints. They can finance arbitrage, sandwiching, and more complex
+multi-leg bundles without requiring the searcher to hold the relevant inventory ex ante or any kind of collateral. In
+that sense, they are better understood as a \emph{financing technology} than as a distinct MEV strategy. They are also
+frequently used in exploit-driven attacks that manipulate a thin on-chain price and then monetize the distortion against
+a protocol that treats that price as informative. Those episodes, however, depend on oracle design or contract
 vulnerabilities rather than on the AMM execution game studied here.
 
-There is no exact analogue in traditional finance. The closest comparison would be pre-arranged intraday funding or 
-margin credit, but the analogy is imperfect. TradFi credit is neither permissionless, nor unsecured in the same sense, 
-nor atomically contingent on the success of a complete multi-leg strategy. This difference is central: in DeFi, 
+There is no exact analogue in traditional finance. The closest comparison would be pre-arranged intraday funding or
+margin credit, but the analogy is imperfect. TradFi credit is neither permissionless, nor unsecured in the same sense,
+nor atomically contingent on the success of a complete multi-leg strategy. This difference is central: in DeFi,
 financing, execution, and settlement can be collapsed into one transaction.
 
 \subsubsection{Back-running arbitrage}
 
-Back-running arbitrage exploits the price dislocation created when a large swap pushes an AMM away from the broader 
-market. After the user trade executes, the searcher submits an offsetting transaction that brings the on-chain price 
-closer to an external reference, such as another DEX or a centralized exchange. When both legs are on-chain, the 
-strategy can often be bundled atomically; when one leg is off-chain, the arbitrage becomes non-atomic and the searcher 
+Back-running arbitrage exploits the price dislocation created when a large swap pushes an AMM away from the broader
+market. After the user trade executes, the searcher submits an offsetting transaction that brings the on-chain price
+closer to an external reference, such as another DEX or a centralized exchange. When both legs are on-chain, the
+strategy can often be bundled atomically; when one leg is off-chain, the arbitrage becomes non-atomic and the searcher
 bears latency and inventory risk.
 
-This is closest to \emph{cross-venue arbitrage} in fragmented equity, FX, or ETF markets. In both settings, arbitrageurs 
-enforce price consistency across trading venues and are rewarded for speed, routing efficiency, and access to capital. 
-The important difference is implementation. In TradFi, arbitrage typically requires pre-funded balances, exchange 
-memberships, credit lines, and exposure to execution risk during the latency window. In DeFi, by contrast, a smart 
-contract can route across venues and may use a flash loan to finance the trade, compressing both capital requirements 
+This is closest to \emph{cross-venue arbitrage} in fragmented equity, FX, or ETF markets. In both settings, arbitrageurs
+enforce price consistency across trading venues and are rewarded for speed, routing efficiency, and access to capital.
+The important difference is implementation. In TradFi, arbitrage typically requires pre-funded balances, exchange
+memberships, credit lines, and exposure to execution risk during the latency window. In DeFi, by contrast, a smart
+contract can route across venues and may use a flash loan to finance the trade, compressing both capital requirements
 and settlement risk.
 
-It is useful to distinguish this repricing activity from exploit-driven ``arbitrages'' that first manufacture a price 
-distortion and only then monetize it. Those episodes are better classified as \emph{price manipulation} than as ordinary 
-arbitrage. Their closest analogue in traditional markets is benchmark manipulation or the exploitation of a thin, 
-illiquid reference venue, not routine price alignment. Since their profitability depends on vulnerabilities external 
+It is useful to distinguish this repricing activity from exploit-driven ``arbitrages'' that first manufacture a price
+distortion and only then monetize it. Those episodes are better classified as \emph{price manipulation} than as ordinary
+arbitrage. Their closest analogue in traditional markets is benchmark manipulation or the exploitation of a thin,
+illiquid reference venue, not routine price alignment. Since their profitability depends on vulnerabilities external
 to the swap itself, they are not the object of our theoretical analysis.
 
 \subsubsection{Sandwich attacks}
 
-A sandwich attack targets a user swap that is visible before inclusion. The searcher first trades in the same direction 
-as the user, thereby moving the AMM price against the user; the user trade then executes at this worsened price; finally, 
-the searcher unwinds in the opposite direction. The attacker's profit comes from appropriating part of the price impact 
-that the user would otherwise have imposed on the pool.\footnote{There may of course be multiple user swaps inside the 
+A sandwich attack targets a user swap that is visible before inclusion. The searcher first trades in the same direction
+as the user, thereby moving the AMM price against the user; the user trade then executes at this worsened price; finally,
+the searcher unwinds in the opposite direction. The attacker's profit comes from appropriating part of the price impact
+that the user would otherwise have imposed on the pool.\footnote{There may of course be multiple user swaps inside the
 bundle, but the economic logic is the same.}
 
-The user's slippage tolerance is a crucial constraint. If the front-run is too large, the user's transaction violates 
-its minimum-output condition and reverts, causing the bundle to fail. For this reason, sandwiching is not simply a 
-question of ``trading as much as possible'' before the victim; it is an optimization problem constrained by the user's 
+The user's slippage tolerance is a crucial constraint. If the front-run is too large, the user's transaction violates
+its minimum-output condition and reverts, causing the bundle to fail. For this reason, sandwiching is not simply a
+question of ``trading as much as possible'' before the victim; it is an optimization problem constrained by the user's
 own transaction parameters.
 
-The closest TradFi analogue is \emph{trading ahead of predictable order flow}. This includes the classic case of broker 
-front-running, but also some forms of latency-sensitive order anticipation in fragmented markets. The economic similarity 
-is straightforward: in both cases, a faster intermediary extracts value from information about imminent demand and worsens 
+The closest TradFi analogue is \emph{trading ahead of predictable order flow}. This includes the classic case of broker
+front-running, but also some forms of latency-sensitive order anticipation in fragmented markets. The economic similarity
+is straightforward: in both cases, a faster intermediary extracts value from information about imminent demand and worsens
 the execution obtained by the slower trader. Another analogue can be found in the practice of \emph{quote stuffing},
 where a malicious trader sends a large number of orders and cancellations just to saturate the venue matching engine,
-creating an artificial latency that can be exploited. The institutional difference is equally important. In traditional markets, 
-the relevant information is often confidential customer flow and the practice is therefore heavily regulated or prohibited. 
-In DeFi, by contrast, the signal may come from public mempool data rather than entrusted client information. The tactic 
-is thus technologically transparent, but not economically harmless: the loss still materializes as adverse execution for 
+creating an artificial latency that can be exploited. The institutional difference is equally important. In traditional markets,
+the relevant information is often confidential customer flow and the practice is therefore heavily regulated or prohibited.
+In DeFi, by contrast, the signal may come from public mempool data rather than entrusted client information. The tactic
+is thus technologically transparent, but not economically harmless: the loss still materializes as adverse execution for
 the user.
 
 \subsubsection{Just-in-Time (JIT) liquidity}
 
-JIT liquidity exploits the concentrated-liquidity design implemented, for example, in Uniswap v3 and v4. Upon observing 
-a large pending swap, a searcher 
-mints liquidity in a very narrow price range around the current price, remains active only for the targeted trade, 
-collects a large share of the fees generated by that trade, and then burns the position immediately afterward. This 
-strategy is also referred to as \emph{LP sandwich} or \emph{active liquidity provision}\footnote{This should not be 
-confused with the broader notion of \emph{active liquidity}, namely the total liquidity whose range contains the 
-current price.} \cite{capponi2023paradox}. Unlike a sandwich, JIT does not profit by worsening the user's execution. 
-On the contrary, by deepening the pool during the swap, it can reduce price impact for the transacting user. The rent 
+JIT liquidity exploits the concentrated-liquidity design implemented, for example, in Uniswap v3 and v4. Upon observing
+a large pending swap, a searcher
+mints liquidity in a very narrow price range around the current price, remains active only for the targeted trade,
+collects a large share of the fees generated by that trade, and then burns the position immediately afterward. This
+strategy is also referred to as \emph{LP sandwich} or \emph{active liquidity provision}\footnote{This should not be
+confused with the broader notion of \emph{active liquidity}, namely the total liquidity whose range contains the
+current price.} \cite{capponi2023paradox}. Unlike a sandwich, JIT does not profit by worsening the user's execution.
+On the contrary, by deepening the pool during the swap, it can reduce price impact for the transacting user. The rent
 is extracted instead from fee income that would otherwise accrue to passive liquidity providers \cite{capponi2023paradox}.
 
-There is no exact TradFi counterpart. The closest analogy is \emph{opportunistic market making} or fleeting liquidity 
-provision that appears only when execution is especially attractive and adverse selection is limited. But the parallel 
-remains incomplete. In regulated markets, quoting obligations, queue priority, minimum resting requirements, and 
-surveillance constrain how transient liquidity can be. In Uniswap, a concentrated position can be inserted and removed 
+There is no exact TradFi counterpart. The closest analogy is \emph{opportunistic market making} or fleeting liquidity
+provision that appears only when execution is especially attractive and adverse selection is limited. But the parallel
+remains incomplete. In regulated markets, quoting obligations, queue priority, minimum resting requirements, and
+surveillance constrain how transient liquidity can be. In Uniswap, a concentrated position can be inserted and removed
 around a single trade with atomic finality. The result is a distinctly DeFi form of selective intermediation.
 
-This also explains why the welfare assessment of JIT is more subtle than that of sandwiching. Relative to the user, 
-JIT may be beneficial because it improves execution. Relative to passive LPs, it is rent-extractive because it dilutes 
+This also explains why the welfare assessment of JIT is more subtle than that of sandwiching. Relative to the user,
+JIT may be beneficial because it improves execution. Relative to passive LPs, it is rent-extractive because it dilutes
 the fee income that compensates them for providing standing liquidity.
 
 \subsubsection{Mixed JIT+sandwich bundles}
 
-Large swaps can also be exploited through a mixed bundle that combines aggressive and passive legs: the searcher 
-front-runs the user, mints JIT liquidity, lets the user trade, burns the position, and then back-runs. This construction 
-captures both the fee income generated during the user trade and part of the price displacement created by the front-run. 
-Because the temporary liquidity position makes the book deeper during the user leg, the user's slippage constraint 
-becomes less restrictive, allowing a larger feasible front-run than in a pure sandwich. Recent evidence suggests that 
+Large swaps can also be exploited through a mixed bundle that combines aggressive and passive legs: the searcher
+front-runs the user, mints JIT liquidity, lets the user trade, burns the position, and then back-runs. This construction
+captures both the fee income generated during the user trade and part of the price displacement created by the front-run.
+Because the temporary liquidity position makes the book deeper during the user leg, the user's slippage constraint
+becomes less restrictive, allowing a larger feasible front-run than in a pure sandwich. Recent evidence suggests that
 such patterns do occur on-chain \cite{gatta_di_nosse}.
 
-The closest TradFi comparison is a hybrid of order anticipation and opportunistic market making, but there is no clean 
-one-to-one equivalent. In conventional markets, the aggressive and passive components are typically separated by venue 
-rules, inventory constraints, and non-atomic execution. In DeFi, by contrast, they can be composed into a single bundle 
-and resolved within one block. This is why mixed strategies are especially interesting analytically: they are not merely 
+The closest TradFi comparison is a hybrid of order anticipation and opportunistic market making, but there is no clean
+one-to-one equivalent. In conventional markets, the aggressive and passive components are typically separated by venue
+rules, inventory constraints, and non-atomic execution. In DeFi, by contrast, they can be composed into a single bundle
+and resolved within one block. This is why mixed strategies are especially interesting analytically: they are not merely
 the sum of two familiar tactics, but a genuinely blockchain-native form of intermediation.
 
-Overall, MEV strategies are best understood as standard microstructure motives translated into a new execution environment. 
-Arbitrage, trading ahead of predictable order flow, and selective liquidity provision are not novel in themselves. What 
+Overall, MEV strategies are best understood as standard microstructure motives translated into a new execution environment.
+Arbitrage, trading ahead of predictable order flow, and selective liquidity provision are not novel in themselves. What
 is novel is that public observability, atomic settlement, and permissionless access collapse search, financing, execution, and settlement into a single programmable object. The remainder of the paper asks a narrower question within this environment: given a large Uniswap v3 swap, which bundle is most profitable, and how does the answer vary with the fee tier, swap size, and slippage tolerance?
 
 
 \section{Blockchain Architectures and Transaction Handling}
 \label{sec:architectures}
 
-MEV depends on the transaction path that precedes execution. Four questions are especially useful: how users submit transactions, which actors can inspect them before settlement, who has authority to choose their relative ordering, and whether that authority can be monitored or sold through an explicit auction. Table~\ref{tab:chain_mev_architectures} summarizes the main contrasts most relevant for this paper.
+MEV depends on the transaction path that precedes execution. Four questions are especially useful: how users submit
+transactions, which actors can inspect them before settlement, who has authority to choose their relative ordering,
+and whether that authority can be monitored or sold through an explicit auction. Table~\ref{tab:chain_mev_architectures}
+summarizes the main contrasts most relevant for this study.
 
 \begin{table}[H]
 \centering
@@ -247,7 +336,7 @@ MEV depends on the transaction path that precedes execution. Four questions are 
 \toprule
 Chain & Transaction handling before execution & Ordering architecture & Dominant MEV channel & Governance / accountability surface \\
 \midrule
-Ethereum & Users can broadcast to the public mempool or send flow privately through wallets, order-flow auctions, relays, and builders. & Off-chain PBS via builders, relays, and proposers. & Sandwiching, back-running, and builder capture of private order flow. & Builders, relays, validators, and private order-flow intermediaries. \\
+Ethereum & Users can broadcast to the public mempool or send flow privately through order-flow auctions, relays, and builders. & Off-chain PBS via builders, relays, and proposers. & Sandwiching, back-running, JIT and builder capture of private order flow. & Builders, relays, validators, and private order-flow intermediaries. \\
 Solana & Transactions are forwarded from RPC nodes to current and upcoming leaders; Jito adds private bundle routing. & Leader-based sequencing with validator-client extensions and block-engine routing. & Bundle arbitrage, tip auctions, and validator-mediated sandwiching. & Block-engine operators, validators, and stake-pool governance. \\
 BNB Chain & Users can use a public EVM-style mempool or protected builder routes that bypass open competition. & PBS-style builder bidding to the in-turn validator through sentries. & Sandwiching, builder filtering, and protected routing. & Smaller validator set, builders, wallets, and coordinated ecosystem governance. \\
 Rollups & Transactions are typically submitted to a private sequencer mempool and revealed publicly only after sequencing. & Centralized sequencers; Arbitrum adds an express-lane auction, Base adds Flashblocks. & Internalized arbitrage and ordering advantages; less classic public-mempool sandwiching. & Sequencers, auction operators, and chain governance. \\
@@ -260,11 +349,25 @@ Cross-chain & Execution is split across chains, bridges, and routers, often with
 
 \subsection{Ethereum: Public Mempool, Private Order Flow, and PBS}
 
-Ethereum remains the canonical reference point because a public gossip mempool now coexists with a large private-order-flow sector and a mature proposer--builder separation stack. In a study covering October 2023 to March 2024, MEV-Boost produced about 90\% of Ethereum blocks and three builders produced about 80\% of MEV-Boost blocks; in a separate study over January 2023 to May 2024, private order flow accounted for 54.59\% of block value \cite{oz2024wins,wang2024privateflow}. On Ethereum, then, the central issue is not only whether a swap is visible in the public mempool, but also who internalizes valuable order flow before block construction \cite{ethereumPBS2024,gupta2023privateflow,wang2024privateflow}.
+Ethereum remains the canonical reference point because a public gossip mempool now coexists with a large
+private-order-flow sector and a mature proposer--builder separation stack. In a study covering October 2023 to March
+2024, MEV-Boost produced about 90\% of Ethereum blocks and three builders produced about 80\% of MEV-Boost blocks; in
+a separate study over January 2023 to May 2024, private order flow accounted for 54.59\% of block value
+\cite{oz2024wins,wang2024privateflow}. On Ethereum, then, the central issue is not only whether a swap is visible in
+the public mempool, but also who internalizes valuable order flow before block construction
+\cite{ethereumPBS2024,gupta2023privateflow,wang2024privateflow}.
 
-An Ethereum user transaction can follow two broad paths. If it is broadcast publicly, it propagates across nodes, sits in the mempool, and can be simulated by searchers before inclusion. If it is sent privately through a wallet router, an order-flow auction, or a relay, it may never become visible to the public mempool at all; instead, builders internalize the opportunity and compete for it at the block level. In both cases, the transaction is ultimately embedded in a candidate block assembled off-chain and sold to the proposer selected by the consensus protocol.
+An Ethereum user transaction can follow two broad paths. If it is broadcast publicly, it propagates across nodes,
+sits in the mempool, and can be simulated by searchers before inclusion. If it is sent privately through a wallet
+router, an order-flow auction, or a relay, it may never become visible to the public mempool at all; instead, builders
+internalize the opportunity and compete for it at the block level. In both cases, the transaction is ultimately
+embedded in a candidate block assembled off-chain and sold to the proposer selected by the consensus protocol.
 
-Among current blockchain architectures, Ethereum provides the clearest setting for the remainder of this paper because Uniswap v3, public smart-contract execution, and the PBS stack jointly expose the inclusion problem that our profit bounds are meant to address. In traditional electronic markets, orders are matched nearly continuously and the main microstructure frictions are latency, queue position, and fragmentation across venues. On Ethereum, by contrast, transactions are executed in discrete blocks. After submission, a transaction propagates across nodes and may remain pending until a proposer includes it in a block. When order flow is public, a large swap can be simulated before execution, making the interval between submission and inclusion the natural arena in which MEV strategies are designed.
+In traditional electronic markets, orders are matched nearly continuously and the main microstructure frictions are
+latency, queue position, and fragmentation across venues. On Ethereum, by contrast, transactions are executed in
+discrete blocks. After submission, a transaction propagates across nodes and may remain pending until a proposer
+includes it in a block. When order flow is public, a large swap can be simulated before execution, making the interval
+between submission and inclusion the natural arena in which MEV strategies are designed.
 
 When competition is resolved in the public mempool, searchers bid for priority mainly through higher gas tips, generating priority-gas auctions and raising execution costs for ordinary users.\footnote{Under EIP-1559 the transaction fee is split into a base fee (burned) and a priority fee (paid to the block producer).} Proposer--Builder Separation (PBS) was proposed to reduce these externalities and to mitigate incentives for validators to vertically integrate the block-building function \cite{buterinPBS2021}. PBS separates the \textit{proposer} role, which belongs to the validator selected by the consensus protocol, from the \textit{builder} role, which consists of assembling a block and deciding transaction ordering. While PBS is currently implemented through third-party infrastructure, protocol-level designs remain an active research direction \cite{ethereumPBS2024}.
 
@@ -333,11 +436,11 @@ $R_{\mathrm{consensus}}$ & Protocol-level block-proposal reward \\
 
 \subsection{Solana: Leader Forwarding and Bundle Channels}
 
-Solana handles pending transactions differently from Ethereum, so the relevant terms must be defined more carefully. In 
-Ethereum, a transaction often sits first in a public mempool, meaning a broadly visible waiting area in which many 
-market participants can observe pending order flow before execution. Solana's \emph{Gulf Stream} design tries to avoid 
-such a public waiting room. A user typically sends a transaction to an RPC node, that is, a server that receives the 
-user's request and relays it into the network. Instead of leaving the transaction in a widely shared mempool, Gulf 
+Solana handles pending transactions differently from Ethereum, so the relevant terms must be defined more carefully. In
+Ethereum, a transaction often sits first in a public mempool, meaning a broadly visible waiting area in which many
+market participants can observe pending order flow before execution. Solana's \emph{Gulf Stream} design tries to avoid
+such a public waiting room. A user typically sends a transaction to an RPC node, that is, a server that receives the
+user's request and relays it into the network. Instead of leaving the transaction in a widely shared mempool, Gulf
 Stream forwards it toward the validators that are expected to produce the next blocks \cite{solanaGulfStream}.
 
 These scheduled block producers are called \emph{leaders}. More generally, a \emph{validator} is a node that participates in consensus and helps confirm the chain; the \emph{leader} is simply the validator whose turn it is to assemble the next block. This distinction matters for MEV because the leader sees pending transactions before final settlement and can influence their relative ordering. The absence of a public mempool therefore does not mean that transactions are invisible before execution. It means that visibility is concentrated among a narrower set of actors: RPC operators, the current and upcoming leaders, and specialized routing services.
@@ -589,7 +692,7 @@ Plugging $\Delta y_{br}^\star$ into \eqref{eq:arbitrage_profit1}, with the non-n
 % \end{equation}
 
 % The builder will include the JIT bundle whenever its bribe ceiling
-% exceeds that of the optimal back-run, i.e.  
+% exceeds that of the optimal back-run, i.e.
 % whenever the left‐hand side of \eqref{eq:equality_raw}
 % is \emph{smaller} than the right‐hand side.
 % This happens precisely for
@@ -609,10 +712,10 @@ In this section we show that the sandwich option increases the magnitude of the 
 
 We analyse a “self-funded” sandwich on a constant-product AMM: the MEV
 searcher first swaps \(X\!\to\!Y\) (front-run) and immediately re-uses
-the received \(Y\) to swap back \(Y\!\to\!X\) (back-run). 
+the received \(Y\) to swap back \(Y\!\to\!X\) (back-run).
 
 %---------------------------------------------------------------------------
-The AMM pool starts with reserves $x_0,y_0$. 
+The AMM pool starts with reserves $x_0,y_0$.
 \paragraph{Front-run swap (X$\to$Y).}After the front-run swap of size $s$, they become $x_0 + r s,\,y_0-\Delta y_{fr}$, where
 
 \begin{equation}
@@ -701,7 +804,7 @@ For infinitesimal front-runs, this threshold converges to
 %---------------------------------------------------------------------------
 Now we want to obtain the optimal value to trade in the front-run swap that maximizes the profit. In other words, we want to solve the following problem
 \begin{align}
-    \text{maximize } & \  \pi_{\text{sand}}(\varepsilon, \sigma) \nonumber\\ 
+    \text{maximize } & \  \pi_{\text{sand}}(\varepsilon, \sigma) \nonumber\\
     \text{subject to } & 0 \leq \varepsilon \leq \varepsilon_{\text{max}}(\sigma, \gamma, r)
 \end{align}
 The first-order condition leads to a quartic equation whose solution can be found numerically. Since $\varepsilon=0$ is feasible and gives zero profit, the optimized sandwich profit is never negative.
@@ -754,9 +857,9 @@ $\pi_{\text{JIT}}(\alpha,\sigma)$ in what follows. The two bribe ceilings are
 
 \[
 \begin{aligned}
-m_{\max}^{\text{JIT}} 
+m_{\max}^{\text{JIT}}
    &= x_0\pi_{\text{JIT}}^\star(\sigma;\alpha_{\max}) - G_{\text{JIT}}, \\
-m_{\max}^{\text{sand}} 
+m_{\max}^{\text{sand}}
    &= x_0 \pi_{\text{sand}}^*(\sigma) - G_{\text{sand}}.
 \end{aligned}
 \]
@@ -879,7 +982,7 @@ Immediately after the victim, the JIT LP is burned. Since the position was propo
              \frac{y_0(1+\alpha)}{(1+r\varepsilon)(1+\alpha)+r\sigma}\Bigr).
   \label{eq:mix_state_after_burn}
 \end{equation}
-After the burn, the attacker ends up with 
+After the burn, the attacker ends up with
 \begin{equation}
     \Delta x_{\mathrm{burn}}
     = \frac{\alpha}{1+\alpha}\,x_3
@@ -888,7 +991,7 @@ After the burn, the attacker ends up with
 $\alpha x_0(1+r\varepsilon) + \frac{\alpha}{1+\alpha}r \sigma x_0$ tokens $X$ and $\frac{\alpha y_0}{1+r\varepsilon} - \frac{\alpha}{1+\alpha}\Delta y_v$ tokens $Y$.
 
 \paragraph{Back-run swap (Y$\to$X).}
-The attacker now has to swap in the opposite direction than victims' swaps. 
+The attacker now has to swap in the opposite direction than victims' swaps.
 
 \begin{equation}
     x_4 y_4 = \bigl( x_4 - \Delta x_{br}\bigr)\bigl(y_4 + r\Delta y_{br}\bigr)
@@ -1031,15 +1134,26 @@ Figure \ref{fig:profits_comparison} shows the four model-implied profit ceilings
 
 \section{Empirical profits}
 \label{sec:empirical-profits}
-We collect the MEV patterns discussed above for the USDC--WETH 0.05\% pool in 2023. The goal is to test the single-tick formulas at the event level using the observed parameters of each detected bundle. This is stricter than overlaying realized points on common-calibration ceiling curves: each row uses its own $\sigma$, $\varepsilon$, $\alpha$, fee tier, and strategy classification where available, while still keeping the model's simplifying assumptions explicit.
+We collect the MEV patterns discussed above for the USDC--WETH 0.05\% pool in 2023. The goal is to test the
+single-tick formulas at the event level using the observed parameters of each detected bundle. This is stricter than
+overlaying realized points on common-calibration ceiling curves: each row uses its own $\sigma$, $\varepsilon$, $\alpha$,
+fee tier, and strategy classification where available. Decoded calldata slippage is then joined as an additional
+event-level parameter. Since this last field is only available for a subset of victim transactions, the empirical
+section separates the full-sample observed-parameter comparison from the smaller complete-parameter comparison that also
+conditions on event-level slippage tolerance.
 
-The heuristic used to collect reverse back-run arbitrages is inherently noisy: a swap that moves the price by more than the fee tier is not necessarily followed by a true arbitrage swap. A subsequent swap in the opposite direction can be coincidental. To reduce false positives, we keep only swaps that move the price back within $1\%$ of the target $rP_0$.
+The heuristic used to collect reverse back-run arbitrages is inherently noisy. A swap that moves the price by more than
+the fee tier is not necessarily followed by a true arbitrage swap; a subsequent swap in the opposite direction can be
+coincidental. To reduce false positives, we keep only swaps that move the price back within $1\%$ of the target $rP_0$.
 
-Profits are evaluated directly from on-chain cash flows as the difference between what the searcher paid and what was obtained from the detected strategy, valued in the same numeraire used for normalization. The theory enters the empirical pipeline only through the diagnostic quantities and through the reverse-back-run filtering rule described above.
+Profits are evaluated directly from on-chain cash flows as the difference between what the searcher paid and what was
+obtained from the detected strategy, valued in the same numeraire used for normalization. The theory enters the empirical
+pipeline only through the diagnostic quantities and through the reverse-back-run filtering rule described above.
 
 Gas costs, bribes, hedging costs, and external-venue execution costs are not included in these realized profit measures. The points should therefore be interpreted as gross before-gas observations.
 
-The empirical patterns are qualitatively consistent with the direction of the theoretical formulas, but the detections remain noisy in specific places. In particular:
+The empirical patterns are qualitatively consistent with the direction predicted by the theoretical formulas, but the
+detections remain noisy in specific places. In particular:
 \begin{itemize}
     \item Several detected classical sandwich observations have negative gross profit; most of these occur below the fixed-size profitability threshold $\sigma_{\min}$.
     \item Many reverse back-run candidates have near-zero observed profit, consistent with the noisy nature of the detection heuristic and with non-optimal trade sizing.
@@ -1047,18 +1161,24 @@ The empirical patterns are qualitatively consistent with the direction of the th
 
 \subsection{Event-level diagnostics}
 
-The diagnostics below isolate five empirical questions: whether the observed liquidity multiple is compatible with
-the calibration $\alpha_{\max}=1$, whether the formulas explain realized gross profits once observed bundle parameters
-are used, how much of the gross profit survives gas costs, whether tick crossing is associated with residuals, and
-whether calldata slippage can be used in the current sample.
+The diagnostics below isolate six empirical questions:
+\begin{itemize}
+    \item whether the observed liquidity multiple is compatible with the
+    calibration $\alpha_{\max}=1$,
+    \item whether the formulas explain realized gross profits once observed bundle parameters are
+    used,
+    \item how the comparison changes in the complete-parameter subsample with decoded slippage,
+    \item how much of the gross profit survives gas costs,
+    \item whether tick crossing is associated with residuals, and
+    \item how much calldata-slippage coverage is available in the detected sample.
+\end{itemize}
 
 Figure~\ref{fig:section3_ext_alpha_distribution} shows that the benchmark $\alpha_{\max}=1$ used in the theoretical
-curves is conservative relative to observed JIT liquidity. The median observed $\alpha$ is about $2.9$ for
-JIT-sandwich bundles and about $45.7$ for pure JIT bundles; the corresponding 90th percentiles are about $5.8$ and
-$60.5$. This does not mean that searchers can always deploy such liquidity profitably in the model, because the
-single-tick approximation and the self-funded mixed-bundle condition still matter. It does mean that the plotted
-$\alpha_{\max}=1$ curves should be read as low-capital benchmark ceilings rather than as empirical upper bounds on
-searcher liquidity.
+curves is conservative relative to observed JIT liquidity. The median observed $\alpha$ is about $2.8$ for JIT-sandwich
+bundles and about $34.1$ for pure JIT bundles; the corresponding 90th percentiles are about $5.8$ and $70.2$. This does
+not mean that searchers can always deploy such liquidity profitably in the model, because the single-tick approximation
+and the self-funded mixed-bundle condition still matter. It does mean that the plotted $\alpha_{\max}=1$ curves should be
+read as low-capital benchmark ceilings rather than as empirical upper bounds on searcher liquidity.
 
 \begin{figure}[H]
     \centering
@@ -1067,15 +1187,17 @@ searcher liquidity.
     \label{fig:section3_ext_alpha_distribution}
 \end{figure}
 
-Figure~\ref{fig:section3_ext_theory_vs_realized} evaluates the gross single-tick formulas event by event, using the
-observed $\sigma$, $\varepsilon$, $\alpha$, fee tier, and realized strategy classification where available. The
-relationship is strong for pure JIT, JIT-sandwich, and classical sandwich observations: the event-level correlations
-between theoretical and realized normalized gross profits are approximately $0.997$, $0.975$, and $0.950$,
-respectively, with sign agreement above $95\%$ for the sandwich-related samples and equal to $100\%$ for pure JIT.
-This supports the interpretation that the formulas capture the main cross-sectional economics once event-specific
-parameters are inserted. Reverse back-run candidates are the exception: their correlation is negative in this
-diagnostic and sign agreement is close to zero. This is consistent with the noisier reverse-back-run detection rule,
-where a post-victim opposite-direction swap need not be a deliberately optimized arbitrage.
+Figure~\ref{fig:section3_ext_theory_vs_realized} evaluates the gross single-tick formulas event by event in the full
+sample, using the observed $\sigma$, $\varepsilon$, $\alpha$, fee tier, and realized strategy classification where
+available. This first comparison is an observed-parameter benchmark: it does not require decoded calldata slippage for
+every victim transaction. The relationship is strong for pure JIT and JIT-sandwich observations and remains clearly
+positive for classical sandwich observations. The event-level correlations between theoretical and realized normalized
+gross profits are approximately $0.947$, $0.975$, and $0.757$, respectively, with sign agreement above $95\%$ for the
+sandwich-related samples and equal to $100\%$ for pure JIT. This supports the interpretation that the formulas capture
+the main cross-sectional economics once event-specific bundle parameters are inserted. Reverse back-run candidates are
+the exception: their correlation is weak, at about $0.223$, and sign agreement is only about $7\%$. This is consistent
+with the noisier reverse-back-run detection rule, where a post-victim opposite-direction swap need not be a deliberately
+optimized arbitrage.
 
 \begin{figure}[H]
     \centering
@@ -1084,8 +1206,31 @@ where a post-victim opposite-direction swap need not be a deliberately optimized
     \label{fig:section3_ext_theory_vs_realized}
 \end{figure}
 
-The residual plot in Figure~\ref{fig:section3_ext_residuals_by_sigma} gives the same comparison as
-Figure~\ref{fig:section3_ext_theory_vs_realized}, but as a function of victim size. Most residuals are close to zero
+Figure~\ref{fig:section3_ext_complete_parameter_comparison} repeats the comparison on the subset for which every victim
+transaction in the detected event has finite decoded calldata slippage. This complete-parameter subset contains 1{,}168
+classical sandwiches, 7 JIT-sandwiches, 6{,}009 pure JIT events, and 89{,}407 reverse-backrun candidates. The left panel
+keeps the observed-parameter prediction used in Figure~\ref{fig:section3_ext_theory_vs_realized}; the right panel
+replaces the sandwich-family benchmark with the decoded-slippage-aware ceiling, using the event-specific
+$\gamma_{\min}$ and, for JIT-sandwiches, the observed $\alpha$. This makes the complete subset a useful robustness
+check, but it also reveals why decoded slippage must be interpreted as a constraint rather than as a point forecast. For
+classical sandwiches with finite effective caps, the $\gamma$-aware ceiling has correlation about $0.918$ with realized
+gross profit, compared with about $0.627$ for the fixed observed-front-run comparison on the same covered rows. If the
+30 covered classical rows with $\gamma_{\min}=1$ are retained, however, the ceiling becomes effectively unconstrained and
+the Pearson correlation falls to about $0.234$ because a few very large ceilings stretch the scale while realized
+profits remain much smaller. Pure JIT is essentially unchanged because its formula does not depend on a front-run
+slippage cap, while the JIT-sandwich subsample is too small to support a population claim. This figure should therefore
+be read as a sharper robustness check on the covered events and as a diagnostic for the few unbounded-slippage cases,
+not as a replacement for the full-sample diagnostic.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_complete_parameter_comparison.pdf}
+    \caption{Complete-parameter profit comparison. The left panel restricts the observed-parameter theory-versus-realized comparison to events with finite decoded slippage for all victim transactions. The right panel uses a decoded-slippage-aware theoretical ceiling: classical sandwiches are optimized under the event-specific $\gamma_{\min}$, JIT-sandwiches use the event-specific $\gamma_{\min}$ and observed $\alpha$, and pure JIT and reverse back-runs are unchanged because the model has no front-run slippage cap for those strategies. Rows with $\gamma_{\min}=1$ have an effectively unbounded sandwich cap and therefore stretch the right-panel scale.}
+    \label{fig:section3_ext_complete_parameter_comparison}
+\end{figure}
+
+The residual plot in Figure~\ref{fig:section3_ext_residuals_by_sigma} gives the same full-sample observed-parameter
+comparison as Figure~\ref{fig:section3_ext_theory_vs_realized}, but as a function of victim size. Most residuals are close to zero
 relative to the scale of the normalized profits. The largest deviations occur in the classical sandwich and
 JIT-sandwich samples, exactly where the model is most sensitive to the precise front-run size, the residual
 self-funded back-run condition, the user's effective slippage constraint, and tick traversal. The residuals therefore
@@ -1100,13 +1245,14 @@ constraints are most relevant.
 \end{figure}
 
 Figure~\ref{fig:section3_ext_gas_net_profit} separates the gas question from the gross AMM-profit question. Gas data
-are complete for about $95.9\%$ of events. Median gas-only net profitability remains positive for classical
-sandwiches, JIT-sandwiches, and pure JIT events, but the gas cost is economically important: the median
-JIT-sandwich gross profit is about $1.96\times10^{-7}$ per $x_0$, while the median gas cost is about
-$2.46\times10^{-7}$ per $x_0$, leaving a small positive median net profit only after aggregation over complete-gas
-rows. Pure JIT has lower gross profit but also lower gas cost in this sample, with about $89.8\%$ of complete-gas
-events remaining net positive. Reverse back-run candidates are not net positive under this gas-only accounting,
-again consistent with their noisy heuristic status. Bribes are intentionally excluded from this figure.
+are complete for all events in the controlled transaction set. Median gas-only net profitability remains positive for
+classical sandwiches, JIT-sandwiches, and pure JIT events, but the gas cost is economically important: the median
+JIT-sandwich gross profit is about $2.11\times10^{-7}$ per $x_0$, while the median gas cost is about
+$2.81\times10^{-7}$ per $x_0$. Component medians are not additive row by row, and the resulting JIT-sandwich median
+net profit remains small at about $1.14\times10^{-8}$ per $x_0$. Pure JIT has lower gross profit but also lower gas
+cost in this sample, with about $93.1\%$ of events remaining net positive. Reverse back-run candidates are not net
+positive under this gas-only accounting, again consistent with their noisy heuristic status. Bribes are intentionally
+excluded from this figure.
 
 \begin{figure}[H]
     \centering
@@ -1116,12 +1262,13 @@ again consistent with their noisy heuristic status. Bribes are intentionally exc
 \end{figure}
 
 Figure~\ref{fig:section3_ext_tick_crossing_diagnostics} explains why the single-tick assumption is a useful benchmark
-but not a literal execution model for every detected bundle. Pure JIT and reverse back-run observations are mostly
-single-tick in this diagnostic, whereas about $87.4\%$ of classical sandwiches and almost all detected JIT-sandwich
-events are classified as relevant multi-tick bundles. The residual boxplot is consistent with this distinction:
-larger residuals are concentrated in multi-tick observations, especially for classical sandwiches. This supports the
-paper's modeling choice as a tractable first-order approximation, while also identifying tick-aware replay as the
-right robustness check for the largest residual events.
+but not a literal execution model for every detected bundle. Pure JIT observations are mostly single-tick in this
+diagnostic, whereas reverse back-run observations are more evenly split, with only a slight majority remaining
+single-tick. By contrast, about $90.0\%$ of classical sandwiches and about $99.8\%$ of detected JIT-sandwich events
+are classified as relevant multi-tick bundles. The residual boxplot is consistent with this distinction: larger
+residuals are concentrated in multi-tick observations, especially for classical sandwiches. This supports the paper's
+modeling choice as a tractable first-order approximation, while also identifying tick-aware replay as the right
+robustness check for the largest residual events.
 
 \begin{figure}[H]
     \centering
@@ -1130,19 +1277,23 @@ right robustness check for the largest residual events.
     \label{fig:section3_ext_tick_crossing_diagnostics}
 \end{figure}
 
-Finally, Figure~\ref{fig:section3_ext_slippage_coverage} shows that the current calldata-slippage exercise is only a
-coverage diagnostic. The event hashes can be matched to decoder inputs, but no finite slippage value is decoded for
-the supported routers in the current run. Consequently, the paper should not make a population claim about realized
-user slippage tolerance from this output. The correct interpretation is negative but useful: replacing the common
-$\gamma=1\%$ calibration with event-level calldata slippage requires either broader router support, a historical-RPC
-configuration that returns the needed quotes, or both.
+Finally, Figure~\ref{fig:section3_ext_slippage_coverage} reports the calldata-slippage coverage that determines how far
+Figure~\ref{fig:section3_ext_complete_parameter_comparison} can be generalized. Coverage is no longer zero after the
+completed decoding run, but it remains uneven across strategy classes. Finite slippage is available for all victim
+transactions in about $43.3\%$ of classical sandwich events, $31.4\%$ of pure JIT events, $29.5\%$ of reverse-backrun
+candidates, and only $1.3\%$ of JIT-sandwich events. The transaction-level coverage rates are similar for strategies
+with one victim transaction per event, but the multi-victim sandwich samples lose additional events when every victim
+transaction must have a finite decoded tolerance. The correct interpretation is therefore conditional: event-level
+$\gamma$ can be used for a covered robustness subsample, but the full population comparison still requires the
+observed-parameter benchmark in Figure~\ref{fig:section3_ext_theory_vs_realized}.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_slippage_coverage.pdf}
-    \caption{Slippage calldata coverage diagnostic. Coverage is zero in the current decoded sample: no finite calldata-implied slippage tolerance is available for the matched victim transactions. The figure is therefore evidence about data coverage, not about the distribution of user slippage tolerance.}
+    \caption{Slippage calldata coverage diagnostic. The left panel reports event-level finite-slippage coverage by strategy, distinguishing events with at least one finite victim tolerance from events for which every victim transaction has a finite tolerance. The right panel reports unique victim-transaction counts, decoded counts, and finite-slippage counts. The low JIT-sandwich coverage motivates treating decoded-slippage results as a subsample robustness check.}
     \label{fig:section3_ext_slippage_coverage}
 \end{figure}
+
 
 \appendix
 \section{Tick-aware rules for Uniswap v3 execution}

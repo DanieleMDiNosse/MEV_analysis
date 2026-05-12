@@ -198,7 +198,7 @@ $$
 
 # Empirical Design
 
-- Sample: USDC-WETH 0.05% Uniswap v3 pool, calendar year 2023.
+- Sample: USDC-WETH 0.05% Uniswap v3 pool, 2023-01-01 00:00:00 UTC through 2023-12-31 23:59:59 UTC.
 - Events are classified into JIT, sandwich, mixed JIT+sandwich, and back-run arbitrage patterns.
 - Arbitrages are filtered more strictly by requiring the reverse swap to move price back near the theoretical target $rP_0$.
 - Realized profits are computed from observed token flows; gas costs are excluded.

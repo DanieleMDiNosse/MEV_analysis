@@ -105,6 +105,12 @@ def parse_args() -> argparse.Namespace:
         help="Slippage event-level CSV.",
     )
     parser.add_argument(
+        "--complete-comparison",
+        type=Path,
+        default=MEV_OUT_DIR / "section3_complete_parameter_profit_comparison.csv",
+        help="Complete-parameter profit comparison CSV.",
+    )
+    parser.add_argument(
         "--outdir",
         type=Path,
         default=MEV_OUT_DIR / "section3_extension_figures",
@@ -828,6 +834,118 @@ def plot_slippage_coverage(summary: pd.DataFrame, event_level: pd.DataFrame) -> 
     return apply_common_layout(fig, title="Slippage calldata coverage")
 
 
+def plot_complete_parameter_comparison(complete: pd.DataFrame) -> go.Figure:
+    """
+    Plot profit diagnostics restricted to events with complete parameters.
+
+    Parameters
+    ----------
+    complete:
+        Complete-parameter comparison dataframe.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        Two-panel figure comparing realized profit with (i) the observed-parameter
+        point prediction and (ii) the decoded-slippage-aware theoretical ceiling.
+
+    Notes
+    -----
+    The subset requires finite decoded calldata slippage for every victim
+    transaction in the event.  The right panel uses event-level gamma; for JIT
+    and reverse back-run rows this ceiling coincides with the non-slippage
+    theoretical value because the model has no front-run slippage cap there.
+    """
+    require_columns(
+        complete,
+        [
+            "strategy",
+            "complete_parameters",
+            "realized_profit_per_x0",
+            "point_theory_profit_per_x0",
+            "gamma_ceiling_profit_per_x0",
+            "gamma_feasible_observed_params",
+            "bundle_key",
+        ],
+        label="complete-parameter comparison",
+    )
+    work = complete.loc[complete["complete_parameters"].astype(bool)].copy()
+    work = finite_rows(
+        work,
+        [
+            "realized_profit_per_x0",
+            "point_theory_profit_per_x0",
+            "gamma_ceiling_profit_per_x0",
+        ],
+    )
+    strategies = ordered_strategies(work)
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Observed bundle parameters",
+            "Decoded-slippage-aware ceiling",
+        ),
+        horizontal_spacing=0.12,
+    )
+
+    def add_panel(x_col: str, col: int, x_title: str) -> None:
+        for strategy in strategies:
+            data = work.loc[work["strategy"].eq(strategy)]
+            if data.empty:
+                continue
+            feasible_text = data["gamma_feasible_observed_params"].astype(str)
+            custom = np.stack([data["bundle_key"].astype(str), feasible_text], axis=-1)
+            fig.add_trace(
+                go.Scattergl(
+                    x=data[x_col],
+                    y=data["realized_profit_per_x0"],
+                    mode="markers",
+                    name=strategy,
+                    legendgroup=strategy,
+                    showlegend=(col == 1),
+                    marker=dict(
+                        color=STRATEGY_COLORS.get(strategy, "#555555"),
+                        size=6,
+                        opacity=0.58,
+                    ),
+                    customdata=custom,
+                    hovertemplate=(
+                        "strategy=%{fullData.name}<br>"
+                        "theory=%{x:.3e}<br>"
+                        "realized=%{y:.3e}<br>"
+                        "gamma-feasible=%{customdata[1]}<br>"
+                        "bundle=%{customdata[0]}<extra></extra>"
+                    ),
+                ),
+                row=1,
+                col=col,
+            )
+        values = pd.concat([work[x_col], work["realized_profit_per_x0"]])
+        lo = float(values.min())
+        hi = float(values.max())
+        pad = 0.05 * max(abs(lo), abs(hi), 1e-12)
+        fig.add_trace(
+            go.Scatter(
+                x=[lo - pad, hi + pad],
+                y=[lo - pad, hi + pad],
+                mode="lines",
+                line=dict(color="#222222", dash="dash"),
+                name="y = x",
+                hoverinfo="skip",
+                showlegend=False,
+            ),
+            row=1,
+            col=col,
+        )
+        fig.update_xaxes(title_text=x_title, row=1, col=col)
+        fig.update_yaxes(title_text="Realized gross profit per x0", row=1, col=col)
+
+    add_panel("point_theory_profit_per_x0", 1, "Observed-parameter theory per x0")
+    add_panel("gamma_ceiling_profit_per_x0", 2, "Gamma-aware ceiling per x0")
+    return apply_common_layout(fig, title="Complete-parameter profit comparison")
+
+
 def file_sha256(path: Path) -> str:
     """
     Compute a SHA-256 digest for a file.
@@ -1074,6 +1192,7 @@ def main() -> None:
         "tick": args.tick,
         "slippage_summary": args.slippage_summary,
         "slippage_event": args.slippage_event,
+        "complete_comparison": args.complete_comparison,
     }
     alpha = read_csv_checked(args.alpha, ["strategy", "alpha", "log10_alpha"])
     event_level = read_csv_checked(
@@ -1108,6 +1227,18 @@ def main() -> None:
         ],
     )
     slippage_event = read_csv_checked(args.slippage_event, ["strategy"])
+    complete_comparison = read_csv_checked(
+        args.complete_comparison,
+        [
+            "strategy",
+            "complete_parameters",
+            "realized_profit_per_x0",
+            "point_theory_profit_per_x0",
+            "gamma_ceiling_profit_per_x0",
+            "gamma_feasible_observed_params",
+            "bundle_key",
+        ],
+    )
 
     figures = {
         "section3_ext_alpha_distribution": plot_alpha_distribution(alpha),
@@ -1116,6 +1247,7 @@ def main() -> None:
         "section3_ext_gas_net_profit": plot_gas_net_profit(gas),
         "section3_ext_tick_crossing_diagnostics": plot_tick_crossing(tick),
         "section3_ext_slippage_coverage": plot_slippage_coverage(slippage_summary, slippage_event),
+        "section3_ext_complete_parameter_comparison": plot_complete_parameter_comparison(complete_comparison),
     }
 
     args.outdir.mkdir(parents=True, exist_ok=True)

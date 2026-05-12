@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+import math
+from typing import Any
+
 import pandas as pd
+import pytest
 
 from mev_collect import (
     Q96,
+    REVERSE_BACKRUN_NEAR_TARGET_REL_TOL,
     Schema,
+    augment_jit,
+    augment_reverse_backruns,
+    augment_sandwich,
     detect_jit_in_block,
     detect_reverse_backrun_in_block,
     detect_sandwich_in_block,
@@ -42,6 +50,67 @@ def _base_row(**overrides):
 
 def _schema(df: pd.DataFrame) -> Schema:
     return resolve_schema(df)
+
+
+def _sqrt_q96_for_usdc_per_weth(usdc_per_weth: float) -> float:
+    """Return Uniswap sqrtPriceX96 for token0=USDC(6), token1=WETH(18)."""
+    raw_token1_per_token0 = (10.0 ** 12) / usdc_per_weth
+    return float(math.sqrt(raw_token1_per_token0) * Q96)
+
+
+def _reserves_for_usdc_weth_price(usdc_per_weth: float, x0: float = 1_000_000_000.0) -> tuple[float, float, float]:
+    sqrt_q96 = _sqrt_q96_for_usdc_per_weth(usdc_per_weth)
+    raw_token1_per_token0 = (10.0 ** 12) / usdc_per_weth
+    return x0, raw_token1_per_token0 * x0, sqrt_q96
+
+
+def _reverse_backrun_candidate(victim_dir: str, p_back_post: float) -> dict[str, Any]:
+    p0 = 2.0
+    x0 = 1_000.0
+    y0 = p0 * x0
+    if victim_dir == "x2y":
+        s0, s1 = 30.0, -59.0
+        back_a0, back_a1 = -29.0, 58.0
+        p_victim_post = 0.98 * p0
+    else:
+        s0, s1 = -15.0, 30.0
+        back_a0, back_a1 = 14.0, -28.0
+        p_victim_post = 1.02 * p0
+
+    return {
+        "x0": x0,
+        "y0": y0,
+        "victim_dir": victim_dir,
+        "S_net_token0": s0,
+        "S_net_token1": s1,
+        "back_a0": back_a0,
+        "back_a1": back_a1,
+        "P_victim_pre": p0,
+        "P_victim_post": p_victim_post,
+        "P_back_post": p_back_post,
+    }
+
+
+def test_augment_reverse_backruns_uses_direction_aware_near_target():
+    fee_bps = 100.0
+    p0 = 2.0
+    r = 1.0 - fee_bps / 10_000.0
+
+    # Use a wider fee than the default 5 bps so the legacy 1% tolerance windows
+    # around r * P0 and P0 / r do not overlap; this isolates target direction.
+    df = pd.DataFrame(
+        [
+            _reverse_backrun_candidate("x2y", r * p0),
+            _reverse_backrun_candidate("x2y", p0 / r),
+            _reverse_backrun_candidate("y2x", p0 / r),
+            _reverse_backrun_candidate("y2x", r * p0),
+        ]
+    )
+
+    augmented = augment_reverse_backruns(df, fee_bps=fee_bps)
+
+    assert REVERSE_BACKRUN_NEAR_TARGET_REL_TOL == 0.01
+    assert augmented["near_target"].tolist() == [True, False, True, False]
 
 
 def test_detect_reverse_backrun_in_block_finds_opposite_adjacent_swaps():
@@ -110,3 +179,165 @@ def test_detect_sandwich_in_block_finds_classical_pattern():
     assert rows[0]["pattern_type"] == "Classical"
     assert rows[0]["front_tx"] == "0xfront"
     assert rows[0]["back_tx"] == "0xback"
+
+
+def test_augment_jit_adds_realized_profit_usdc_from_sqrt_price_q96():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "S_net_token0": 100_000_000.0,
+                "S_net_token1": -50_000_000_000_000_000.0,
+                "attacker_liq_share": 0.5,
+                "mint_amount0": 1_000_000.0,
+                "mint_amount1": 1_000_000_000_000_000_000.0,
+                "burn_amount0": 3_000_000.0,
+                "burn_amount1": 1_100_000_000_000_000_000.0,
+            }
+        ]
+    )
+
+    augmented = augment_jit(df, fee_bps=5.0)
+
+    assert augmented.loc[0, "usdc_per_weth_q96"] == pytest.approx(2_000.0)
+    assert augmented.loc[0, "profit_fee_usdc"] == pytest.approx(0.025)
+    assert augmented.loc[0, "lp_inventory_change_usdc"] == pytest.approx(202.0)
+    assert augmented.loc[0, "profit_total_usdc"] == pytest.approx(202.025)
+
+
+def test_augment_jit_adds_y2x_fee_profit_usdc_from_sqrt_price_q96():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "S_net_token0": -2_000_000_000.0,
+                "S_net_token1": 1_000_000_000_000_000_000.0,
+                "attacker_liq_share": 0.5,
+                "mint_amount0": 0.0,
+                "mint_amount1": 0.0,
+                "burn_amount0": 0.0,
+                "burn_amount1": 0.0,
+            }
+        ]
+    )
+
+    augmented = augment_jit(df, fee_bps=5.0)
+
+    assert augmented.loc[0, "victim_dir"] == "y2x"
+    assert augmented.loc[0, "profit_fee_usdc"] == pytest.approx(0.5)
+    assert augmented.loc[0, "profit_total_usdc"] == pytest.approx(0.5)
+
+
+def test_augment_sandwich_adds_realized_profit_usdc_from_sqrt_price_q96():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "pattern_type": "Classical",
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "front_dir": "swap_x2y",
+                "front_a0": 10_000_000.0,
+                "front_a1": -5_000_000_000_000_000.0,
+                "back_a0": -12_000_000.0,
+                "back_a1": 5_000_000_000_000_000.0,
+                "S_net_token0": 100_000_000.0,
+                "S_net_token1": -50_000_000_000_000_000.0,
+                "P_victim_pre": y0 / x0,
+                "P_victim_post": (y0 / x0) * 0.99,
+            }
+        ]
+    )
+
+    augmented = augment_sandwich(df, fee_bps=5.0, gamma=0.01, grid_n=8)
+
+    assert augmented.loc[0, "usdc_per_weth_q96"] == pytest.approx(2_000.0)
+    assert augmented.loc[0, "profit_usdc_base"] == pytest.approx(2.0)
+    assert augmented.loc[0, "profit_usdc"] == pytest.approx(2.0)
+
+
+def test_augment_sandwich_adds_y2x_profit_usdc_from_sqrt_price_q96():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "pattern_type": "Classical",
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "front_dir": "swap_y2x",
+                "front_a0": -10_000_000.0,
+                "front_a1": 5_000_000_000_000_000.0,
+                "back_a0": 10_000_000.0,
+                "back_a1": -6_000_000_000_000_000.0,
+                "S_net_token0": -100_000_000.0,
+                "S_net_token1": 50_000_000_000_000_000.0,
+                "P_victim_pre": y0 / x0,
+                "P_victim_post": (y0 / x0) * 1.01,
+            }
+        ]
+    )
+
+    augmented = augment_sandwich(df, fee_bps=5.0, gamma=0.01, grid_n=8)
+
+    assert augmented.loc[0, "victim_dir"] == "y2x"
+    assert augmented.loc[0, "profit_usdc_base"] == pytest.approx(2.0)
+    assert augmented.loc[0, "profit_usdc"] == pytest.approx(2.0)
+
+
+def test_augment_reverse_backruns_adds_observed_profit_usdc_from_sqrt_price_q96():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "victim_dir": "x2y",
+                "S_net_token0": 100_000_000.0,
+                "S_net_token1": -50_000_000_000_000_000.0,
+                "back_a0": -10_000_000.0,
+                "back_a1": 4_000_000_000_000_000.0,
+                "P_victim_pre": y0 / x0,
+                "P_victim_post": (y0 / x0) * 0.99,
+                "P_back_post": (y0 / x0) * 0.995,
+            }
+        ]
+    )
+
+    augmented = augment_reverse_backruns(df, fee_bps=5.0)
+
+    assert augmented.loc[0, "usdc_per_weth_q96"] == pytest.approx(2_000.0)
+    assert augmented.loc[0, "profit_obs_usdc"] == pytest.approx(2.0)
+
+
+def test_augment_reverse_backruns_adds_y2x_observed_profit_usdc_from_sqrt_price_q96():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "victim_dir": "y2x",
+                "S_net_token0": -100_000_000.0,
+                "S_net_token1": 50_000_000_000_000_000.0,
+                "back_a0": 8_000_000.0,
+                "back_a1": -5_000_000_000_000_000.0,
+                "P_victim_pre": y0 / x0,
+                "P_victim_post": (y0 / x0) * 1.01,
+                "P_back_post": (y0 / x0) * 1.005,
+            }
+        ]
+    )
+
+    augmented = augment_reverse_backruns(df, fee_bps=5.0)
+
+    assert augmented.loc[0, "profit_obs_usdc"] == pytest.approx(2.0)

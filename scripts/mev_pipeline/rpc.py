@@ -12,7 +12,12 @@ from typing import Any, Dict, Mapping, MutableMapping, Optional, Sequence
 
 DEFAULT_RPC_URLS: Sequence[str] = (
     "https://eth.llamarpc.com",
+    "https://cloudflare-eth.com",
+    "https://ethereum.publicnode.com",
+    "https://eth.drpc.org",
+    "https://1rpc.io/eth",
     "https://rpc.ankr.com/eth",
+    "https://rpc.flashbots.net/fast",
 )
 
 

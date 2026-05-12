@@ -35,10 +35,12 @@ Configuration (no secrets in repo):
 - `MEV_RPC_URLS` or `--rpc-urls`: space-separated RPC endpoints (for failover)
 - `WEB3_PROVIDER_URI`: single RPC endpoint fallback
 
-## Default pipeline (fee tier = 5 bps)
+## Paper reproduction pipeline (calendar-year 2023, fee tier = 5 bps)
 
 ```bash
-conda run -n main python scripts/data_fetch.py
+conda run -n main python scripts/data_fetch.py \
+  --start-ts 2023-01-01T00:00:00Z \
+  --end-ts 2023-12-31T23:59:59Z
 conda run -n main python scripts/mev_collect.py
 conda run -n main python scripts/section3_empirical_simple.py
 conda run -n main python scripts/section3_empirical.py

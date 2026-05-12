@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 
 from data_fetch import compute_running_state
 from mev_pipeline.paths import discover_tidy_path
-from mev_pipeline.plotting import prepare_sandwich_frame
+from mev_pipeline.plotting import filter_self_funded_sandwiches, prepare_sandwich_frame
 from mev_pipeline.theory import (
     backrun_opt_profit_base,
     backrun_sigma_min,
@@ -82,6 +84,38 @@ def test_theory_helpers_preserve_expected_ordering():
     assert eps_jit >= eps_classic
     assert eps_star >= 0
     assert pi_star >= 0
+
+
+def test_sandwich_profit_star_handles_unbounded_slippage_cap():
+    r = 0.9995
+    sigma = 0.02
+
+    assert math.isinf(eps_max_under_slippage(sigma, 1.0, r))
+    eps_star, pi_star = sandwich_profit_star(sigma, r, 1.0, grid_n=64)
+
+    assert math.isfinite(eps_star)
+    assert eps_star > 0
+    assert pi_star > 0
+
+
+def test_filter_self_funded_sandwiches_uses_direction_specific_borrowed_token():
+    df = pd.DataFrame(
+        {
+            "pattern_type": ["Classical", "Classical", "Classical", "JIT-Sandwich"],
+            "front_dir": ["swap_x2y", "swap_x2y", "swap_y2x", "swap_x2y"],
+            "front_a0": [100, 100, 200, 100],
+            "back_a0": [999, 999, 200, 999],
+            "front_a1": [500, 500, 999, 500],
+            "back_a1": [500, 507, 999, 500],
+            "token0_decimals": [0, 0, 0, 0],
+            "token1_decimals": [0, 0, 0, 0],
+            "front_tx": ["keep_x2y", "drop_x2y", "keep_y2x", "drop_jit"],
+        }
+    )
+
+    out = filter_self_funded_sandwiches(df)
+
+    assert out["front_tx"].tolist() == ["keep_x2y", "keep_y2x"]
 
 
 def test_prepare_sandwich_frame_marks_under_threshold_rows():

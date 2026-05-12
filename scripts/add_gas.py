@@ -56,25 +56,37 @@ from mev_pipeline.validation import (
 
 # ---------------- Disk space guard ----------------
 MIN_FREE_RATIO = 0.30  # 30%
+MIN_FREE_BYTES = 20 * 1024 ** 3  # absolute safety floor for large external volumes
 
-def _check_disk_space_for_path(path: str, min_free_ratio: float = MIN_FREE_RATIO) -> None:
+def _check_disk_space_for_path(
+    path: str,
+    min_free_ratio: float = MIN_FREE_RATIO,
+    min_free_bytes: int = MIN_FREE_BYTES,
+) -> None:
     """
     Check free space on the filesystem containing `path`.
-    If free/total < min_free_ratio, terminate the script.
+
+    Abort only when both the free-space ratio and absolute free bytes are low.
+    This keeps the integrity guard strict on small/local filesystems while still
+    allowing large external drives whose percentage-free is below 30% but whose
+    absolute free capacity is ample for an incremental CSV/checkpoint write.
     """
     dir_path = os.path.abspath(os.path.dirname(path) or ".")
     try:
         usage = shutil.disk_usage(dir_path)
         free_ratio = usage.free / usage.total if usage.total else 1.0
+        free_bytes = int(usage.free)
     except Exception as e:
         # If we cannot determine disk usage, fail safe and abort.
         print(f"🛑 Could not determine disk usage for '{dir_path}': {e}")
         raise SystemExit(3)
 
-    if free_ratio < min_free_ratio:
+    if free_ratio < min_free_ratio and free_bytes < int(min_free_bytes):
         print(
-            f"🛑 Low disk space on '{dir_path}': {free_ratio*100:.1f}% free "
-            f"(threshold {min_free_ratio*100:.0f}%). Terminating to protect data integrity."
+            f"🛑 Low disk space on '{dir_path}': {free_ratio*100:.1f}% free, "
+            f"{free_bytes / (1024**3):.1f} GiB available "
+            f"(threshold {min_free_ratio*100:.0f}% or {int(min_free_bytes) / (1024**3):.1f} GiB). "
+            "Terminating to protect data integrity."
         )
         raise SystemExit(3)
 
@@ -174,6 +186,29 @@ def determine_work(df: pd.DataFrame) -> List[str]:
 
     work = df.loc[need, "transactionHash"].astype(str).unique().tolist()
     return work
+
+
+def _resume_pending_worklist(checkpoint: Dict) -> List[str]:
+    """
+    Return checkpoint pending hashes as a zero-based worklist.
+
+    Parameters
+    ----------
+    checkpoint:
+        Parsed checkpoint payload with `pending_tx_hashes` and progress metadata.
+
+    Returns
+    -------
+    list[str]
+        Remaining transaction hashes that still need gas enrichment.
+
+    Notes
+    -----
+    The checkpoint writer stores `pending_tx_hashes` as the remaining suffix of
+    the previous worklist. On resume, that suffix is already a fresh worklist, so
+    the old `processed_tx_count` must not be reused as an index into it.
+    """
+    return list(checkpoint.get("pending_tx_hashes", []) or [])
 
 
 # ---------------- RPC fetchers ----------------
@@ -355,10 +390,12 @@ def main():
     ensure_gas_columns(df)
 
     # Worklist (checkpoint or fresh)
-    if checkpoint.get("pending_tx_hashes"):
-        work_tx_hashes = checkpoint["pending_tx_hashes"]
-        start_index = checkpoint.get("processed_tx_count", 0)
-        print(f"🔁 Resuming: {start_index} processed / {len(work_tx_hashes)} pending")
+    pending_tx_hashes = _resume_pending_worklist(checkpoint)
+    if pending_tx_hashes:
+        work_tx_hashes = pending_tx_hashes
+        previous_processed = int(checkpoint.get("processed_tx_count", 0))
+        start_index = 0
+        print(f"🔁 Resuming: {previous_processed} processed before checkpoint / {len(work_tx_hashes)} pending")
     else:
         work_tx_hashes = determine_work(df)
         start_index = 0

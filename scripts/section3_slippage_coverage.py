@@ -10,7 +10,6 @@ detected events, and writes coverage diagnostics.  It never uses the old empty
 from __future__ import annotations
 
 import argparse
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -97,8 +96,8 @@ def parse_args() -> argparse.Namespace:
 
     Notes
     -----
-    Decoder execution is optional because it requires `WEB3_PROVIDER_URI` and a
-    historical-state-capable Ethereum RPC.
+    Decoder execution is optional because it performs historical-state RPC calls
+    and can be expensive/rate-limited on public endpoints.
 
     Examples
     --------
@@ -257,6 +256,7 @@ def build_victim_hash_frame(
     )
     jit_work = jit.loc[jit["pattern_type"].eq("Pure JIT")].copy()
     jit_work["source_row"] = jit_work.index.astype(int)
+    jit_work["alpha"] = alpha_from_liquidity_share(jit_work["attacker_liq_share"])
     for _, row in jit_work.iterrows():
         for victim_tx in parse_tx_list(row["victim_txs"]):
             rows.append(
@@ -271,7 +271,7 @@ def build_victim_hash_frame(
                     "sigma_gross": row["sigma_gross"],
                     "eps_gross": np.nan,
                     "attacker_liq_share": row["attacker_liq_share"],
-                    "alpha": np.nan,
+                    "alpha": row["alpha"],
                     "r": row["r"],
                 }
             )
@@ -498,8 +498,9 @@ def run_decoder_if_requested(decoder_input: Path, slippage_csv: Path, *, run_dec
 
     Notes
     -----
-    The decoder requires `WEB3_PROVIDER_URI`.  This guard avoids producing a
-    misleading empty empirical slippage file when no RPC is configured.
+    The decoder creates its own shared mainnet Web3 provider. It uses
+    `MEV_RPC_URLS`/`WEB3_PROVIDER_URI` when present and otherwise falls back to
+    the public RPC defaults shared with the other enrichment scripts.
 
     Examples
     --------
@@ -507,8 +508,6 @@ def run_decoder_if_requested(decoder_input: Path, slippage_csv: Path, *, run_dec
     """
     if not run_decoder:
         return
-    if not os.environ.get("WEB3_PROVIDER_URI"):
-        raise RuntimeError("WEB3_PROVIDER_URI is required to run the slippage decoder.")
     decoder_script = REPO_ROOT / "scripts" / "fetch_slippage_from_tx.py"
     slippage_csv.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -660,7 +659,7 @@ def compute_event_gamma_fields(df: pd.DataFrame, *, sandwich_grid_n: int) -> pd.
             out.at[idx, "mixed_slippage_feasible_gamma_event"] = bool(
                 np.isfinite(theta)
                 and theta > 0.0
-                and np.isfinite(eps_max_jit)
+                and (np.isfinite(eps_max_jit) or np.isinf(eps_max_jit))
                 and float(row["eps_gross"]) <= eps_max_jit
             )
     return out
@@ -1026,7 +1025,8 @@ def main() -> None:
     if not args.slippage_csv.exists():
         print(
             "Decoder output not found; empirical slippage values were not used. "
-            "Set WEB3_PROVIDER_URI and rerun with --run-decoder to populate them."
+            "Rerun with --run-decoder to populate them; MEV_RPC_URLS/WEB3_PROVIDER_URI "
+            "or the shared public RPC defaults will be used."
         )
 
 

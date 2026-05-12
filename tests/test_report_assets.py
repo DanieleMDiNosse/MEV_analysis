@@ -20,6 +20,102 @@ def _load_report_module():
     return module
 
 
+def _write_minimal_tidy(
+    path: Path,
+    *,
+    n_rows: int,
+    origin_col: str,
+    pattern_col: str,
+    profit_col: str,
+) -> None:
+    rows: list[dict[str, object]] = []
+    for i in range(n_rows):
+        row: dict[str, object] = {
+            origin_col: f"0xorigin{i % 2}",
+            pattern_col: "synthetic",
+            "sigma_gross": 0.001 + i * 0.0001,
+            profit_col: 0.01 + i * 0.001,
+        }
+        # Reverse back-run summaries include optional boolean diagnostic rates.
+        if origin_col == "arb_origin":
+            row.update({"viable_sigma": True, "reverted": False, "near_target": True})
+        rows.append(row)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(path, index=False)
+
+
+def test_report_asset_builder_prefers_canonical_fee_tidy_outputs(tmp_path):
+    report_assets = _load_report_module()
+    mev_out = tmp_path / "mev_out"
+
+    _write_minimal_tidy(
+        mev_out / "jit_cycles_tidy.csv",
+        n_rows=5,
+        origin_col="origin",
+        pattern_col="pattern_type",
+        profit_col="profit_total_per_x0",
+    )
+    _write_minimal_tidy(
+        mev_out / "jit_cycles_tidy_5.csv",
+        n_rows=2,
+        origin_col="origin",
+        pattern_col="pattern_type",
+        profit_col="profit_total_per_x0",
+    )
+    _write_minimal_tidy(
+        mev_out / "sandwich_attacks_tidy.csv",
+        n_rows=7,
+        origin_col="origin",
+        pattern_col="pattern_type",
+        profit_col="profit_per_x0",
+    )
+    _write_minimal_tidy(
+        mev_out / "sandwich_attacks_tidy_5.csv",
+        n_rows=3,
+        origin_col="origin",
+        pattern_col="pattern_type",
+        profit_col="profit_per_x0",
+    )
+    _write_minimal_tidy(
+        mev_out / "reverse_backruns_tidy.csv",
+        n_rows=4,
+        origin_col="arb_origin",
+        pattern_col="reverse_label",
+        profit_col="profit_obs_per_x0",
+    )
+    _write_minimal_tidy(
+        mev_out / "reverse_backruns_tidy_5.csv",
+        n_rows=1,
+        origin_col="arb_origin",
+        pattern_col="reverse_label",
+        profit_col="profit_obs_per_x0",
+    )
+
+    report_assets.build_report_assets(tmp_path)
+
+    summary_path = tmp_path / "docs" / "assets" / "tables" / "summary_metrics.csv"
+    assert b"\r\n" not in summary_path.read_bytes()
+    summary = pd.read_csv(summary_path).set_index("dataset")
+
+    expected = {
+        "JIT cycles": ("mev_out/jit_cycles_tidy_5.csv", 2),
+        "Sandwich attacks": ("mev_out/sandwich_attacks_tidy_5.csv", 3),
+        "Reverse back-runs": ("mev_out/reverse_backruns_tidy_5.csv", 1),
+    }
+    for dataset, (expected_path, expected_rows) in expected.items():
+        assert summary.loc[dataset, "path"] == expected_path
+        assert int(summary.loc[dataset, "n_rows"]) == expected_rows
+
+    summary_markdown = (
+        tmp_path / "docs" / "assets" / "tables" / "summary_metrics.md"
+    ).read_text(encoding="utf-8")
+    assert "mev_out/jit_cycles_tidy_5.csv" in summary_markdown
+    assert "mev_out/jit_cycles_tidy.csv" not in summary_markdown
+    assert "mev_out/reverse_backruns_tidy_5.csv" in summary_markdown
+    assert "mev_out/reverse_backruns_tidy.csv" not in summary_markdown
+
+
 def test_reverse_backrun_tidy_output_can_be_summarized(tmp_path):
     report_assets = _load_report_module()
     q96 = float(2 ** 96)

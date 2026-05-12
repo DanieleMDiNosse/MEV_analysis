@@ -28,6 +28,9 @@ What this script does
 NEW:
   • `attacker_liq_share` for Pure JIT and JIT-Sandwich rows:
       attacker_liq_share = liquidityDelta / (liquidityDelta + L_before at the mint)
+  • USDC valuation columns for the canonical USDC/WETH 0.05% pool:
+      `usdc_per_weth_q96` from sqrtPriceX96 plus realized/theory profit fields
+      such as `profit_total_usdc`, `profit_usdc`, and `profit_obs_usdc`.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ import sys
 import argparse
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -71,6 +75,17 @@ from mev_pipeline.theory import (
     virtual_xy_from_L_sqrt as _virtual_xy_from_L_sqrt,
 )
 from mev_pipeline.validation import first_present, require_columns
+
+# Keep the historical 1% near-target threshold for compatibility. This is much
+# wider than a 5 bps pool fee, so tests use wider fees when isolating direction.
+REVERSE_BACKRUN_NEAR_TARGET_REL_TOL = 1e-2
+
+# This analysis pipeline is scoped to the canonical Uniswap v3 USDC/WETH 0.05%
+# pool, whose token ordering is token0=USDC (6 decimals), token1=WETH
+# (18 decimals).  Uniswap sqrtPriceX96 encodes raw token1/token0, so the
+# human USDC/WETH conversion is 10^(18-6) / (sqrtPriceX96/Q96)^2.
+USDC_TOKEN0_DECIMALS = 6
+WETH_TOKEN1_DECIMALS = 18
 
 # ---------------------------------------------------------------------
 # Helpers: schema & numeric accessors
@@ -704,7 +719,94 @@ def _safe_div(n, d) -> np.ndarray:
     return out
 
 
+def _usdc_per_weth_from_raw_price(raw_token1_per_token0: np.ndarray) -> np.ndarray:
+    """Convert raw Uniswap token1/token0 price into human USDC per WETH.
+
+    The repository's canonical pool is token0=USDC (6 decimals) and
+    token1=WETH (18 decimals).  ``raw_token1_per_token0`` is the Uniswap v3
+    price ``amount1_raw / amount0_raw``; the human price is therefore
+    ``10^(18-6) / raw_token1_per_token0``.
+    """
+    decimal_factor = 10.0 ** (WETH_TOKEN1_DECIMALS - USDC_TOKEN0_DECIMALS)
+    return _safe_div(decimal_factor, raw_token1_per_token0)
+
+
+def _usdc_per_weth_from_sqrtq96(sqrt_q96: np.ndarray) -> np.ndarray:
+    """Return human USDC/WETH price from Uniswap sqrtPriceX96 values."""
+    sqrt_ratio = _safe_div(sqrt_q96, Q96)
+    raw_token1_per_token0 = sqrt_ratio * sqrt_ratio
+    return _usdc_per_weth_from_raw_price(raw_token1_per_token0)
+
+
+def _usdc_per_weth_for_rows(df: pd.DataFrame, fallback_raw_price: np.ndarray) -> np.ndarray:
+    """Compute USDC/WETH from ``sqrtP0_Q96``, falling back to raw reserve price."""
+    fallback = _usdc_per_weth_from_raw_price(fallback_raw_price)
+    if 'sqrtP0_Q96' not in df.columns:
+        return fallback
+    sqrt_q96 = pd.to_numeric(df['sqrtP0_Q96'], errors='coerce').to_numpy(dtype=float)
+    q96_price = _usdc_per_weth_from_sqrtq96(sqrt_q96)
+    return np.where(np.isfinite(q96_price), q96_price, fallback)
+
+
+def _token0_raw_to_usdc(amount0_raw: np.ndarray) -> np.ndarray:
+    """Convert raw token0 units to human USDC for token0=USDC."""
+    return _safe_div(amount0_raw, 10.0 ** USDC_TOKEN0_DECIMALS)
+
+
+def _token1_raw_to_usdc(amount1_raw: np.ndarray, usdc_per_weth: np.ndarray) -> np.ndarray:
+    """Convert raw token1 units to human USDC for token1=WETH."""
+    return _safe_div(amount1_raw, 10.0 ** WETH_TOKEN1_DECIMALS) * usdc_per_weth
+
+
+def _usdc_weth_raw_value_usdc(
+    amount0_raw: np.ndarray,
+    amount1_raw: np.ndarray,
+    usdc_per_weth: np.ndarray,
+) -> np.ndarray:
+    """Value a raw (USDC token0, WETH token1) amount pair in human USDC."""
+    return _token0_raw_to_usdc(amount0_raw) + _token1_raw_to_usdc(amount1_raw, usdc_per_weth)
+
+
+def _reverse_backrun_target_price(
+    pre_price: np.ndarray,
+    fee_retention: float,
+    victim_x2y: np.ndarray,
+) -> np.ndarray:
+    """Compute the direction-aware post-backrun target price.
+
+    For an x->y victim swap, the reverse backrun target is ``r * P0``. The
+    y->x case is the symmetric inverse target, ``P0 / r``.
+    """
+    p0 = np.asarray(pre_price, dtype=float)
+    return np.where(victim_x2y, fee_retention * p0, _safe_div(p0, fee_retention))
+
+
 def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
+    """Add Section 3 diagnostics to detected reverse-backrun candidates.
+
+    Parameters
+    ----------
+    df:
+        Candidate reverse-backrun rows from ``detect_reverse_backrun_in_block``.
+        Required columns include reserves, victim direction, victim amounts,
+        backrun amounts, and pre/post prices.
+    fee_bps:
+        Pool fee in basis points. If ``None``, the historical default of
+        5 bps is used.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Copy of ``df`` with normalized swap sizes, theoretical impacts,
+        observed profits, viability flags, and reverse-backrun labels.
+
+    Notes
+    -----
+    The near-target flag uses a direction-aware target: ``r * P0`` for x->y
+    victims and ``P0 / r`` for y->x victims. Its tolerance remains the legacy
+    1% of ``P0`` so existing downstream diagnostics keep the same strictness
+    except for the corrected target direction.
+    """
     if df.empty:
         return df
 
@@ -716,6 +818,7 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     x0 = df['x0'].astype(float).to_numpy()
     y0 = df['y0'].astype(float).to_numpy()
     P0 = _safe_div(y0, x0)
+    usdc_per_weth_q96 = _usdc_per_weth_for_rows(df, P0)
 
     dir_x2y = (df['victim_dir'].astype(str).values == 'x2y')
 
@@ -761,6 +864,11 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     y_get  = np.where(back_x2y, -back_a1,     0.0)
     profit_obs_token0 = (x_get - x_cost) + _safe_div((y_get - y_cost), P0)
     profit_obs_per_x0 = _safe_div(profit_obs_token0, x0)
+    profit_obs_usdc = _usdc_weth_raw_value_usdc(
+        x_get - x_cost,
+        y_get - y_cost,
+        usdc_per_weth_q96,
+    )
 
     P_pre  = df['P_victim_pre'].astype(float).to_numpy()
     P_post = df['P_victim_post'].astype(float).to_numpy()
@@ -776,10 +884,11 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     reverted = np.where(dir_x2y, P_back > P_post, P_back < P_post)
     reverted = np.where(np.isfinite(P_back) & np.isfinite(P_post), reverted, False)
 
-    TOL_NEAR_TARGET = 1e-2  # 1%
+    target_price = _reverse_backrun_target_price(P0, r, dir_x2y)
+    target_abs_tolerance = REVERSE_BACKRUN_NEAR_TARGET_REL_TOL * np.abs(P0)
     near_target = (
-        np.isfinite(P0) & np.isfinite(P_back) &
-        (np.abs(P_back - r * P0) <= TOL_NEAR_TARGET * np.abs(P0))
+        np.isfinite(P0) & np.isfinite(P_back) & np.isfinite(target_price) &
+        (np.abs(P_back - target_price) <= target_abs_tolerance)
     )
 
     reverse_label = np.where(
@@ -805,9 +914,12 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
         jit_pi_star_native,
         _safe_div(jit_pi_star_native, P0),
     )
+    br_pi_star_usdc = _token0_raw_to_usdc(pi_star_token0)
+    mmax_JIT_usdc = _token0_raw_to_usdc(mmax_JIT_token0)
 
     return df.assign(
         fee_fraction=f, r=r,
+        usdc_per_weth_q96=usdc_per_weth_q96,
         sigma_net=sigma_native_net,
         sigma_gross=sigma_native_gross,
         sigma0_net=sigma0_net, sigma0_gross=sigma0_gross,
@@ -816,13 +928,16 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
         sigma_min_backrun=sigma_min_br,
         br_pi_star_token0=pi_star_token0,
         br_pi_star_per_x0=pi_star_per_x0,
+        br_pi_star_usdc=br_pi_star_usdc,
         profit_obs_token0=profit_obs_token0,
         profit_obs_per_x0=profit_obs_per_x0,
+        profit_obs_usdc=profit_obs_usdc,
         viable_sigma=viable_sigma,
         reverted=reverted,
         near_target=near_target,
         reverse_label=reverse_label,
         mmax_JIT_token0=mmax_JIT_token0,
+        mmax_JIT_usdc=mmax_JIT_usdc,
     )
 
 
@@ -851,6 +966,7 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
     x0 = df['x0'].astype(float).to_numpy()
     y0 = df['y0'].astype(float).to_numpy()
     P0 = _safe_div(y0, x0)
+    usdc_per_weth_q96 = _usdc_per_weth_for_rows(df, P0)
 
     # NOTE: Swap `amount0/amount1` are *gross* pool deltas. The input fee is
     # applied only in the invariant via `r = 1 - f` (see paper §3 and `change.md`).
@@ -875,6 +991,12 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
         f * S0_gross * share,
         f * share * _safe_div(S1_gross, P0)
     )
+    fee_native_raw = f * np.where(dir_x2y, S0_gross, S1_gross) * share
+    profit_fee_usdc = np.where(
+        dir_x2y,
+        _token0_raw_to_usdc(fee_native_raw),
+        _token1_raw_to_usdc(fee_native_raw, usdc_per_weth_q96),
+    )
 
     # --- 2. Calculate Inventory Change (Impermanent Loss) Component ---
     # This is the PnL from the rebalancing of the LP's assets.
@@ -890,10 +1012,12 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
     delta_a0 = burn_a0 - mint_a0
     delta_a1 = burn_a1 - mint_a1
     profit_il_token0 = delta_a0 + _safe_div(delta_a1, P0)
+    lp_inventory_change_usdc = _usdc_weth_raw_value_usdc(delta_a0, delta_a1, usdc_per_weth_q96)
 
     # --- 3. Calculate Total Empirical Profit ---
     profit_total_token0 = profit_fee_token0 + profit_il_token0
     profit_total_per_x0 = _safe_div(profit_total_token0, x0)
+    profit_total_usdc = profit_fee_usdc + lp_inventory_change_usdc
 
     # --- Theory Metrics (unchanged) ---
     I_theory = np.where(
@@ -905,6 +1029,7 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
     return df.assign(
         fee_fraction=f,
         r=r,
+        usdc_per_weth_q96=usdc_per_weth_q96,
         victim_dir=victim_dir,
         sigma_net=sigma_native_net,
         sigma_gross=sigma_native_gross,
@@ -914,9 +1039,12 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
         sigma1_gross=sigma1_gross,
         I_theory=I_theory,
         profit_fee_token0=profit_fee_token0,
+        profit_fee_usdc=profit_fee_usdc,
         profit_il_token0=profit_il_token0,
+        lp_inventory_change_usdc=lp_inventory_change_usdc,
         profit_total_token0=profit_total_token0,
         profit_total_per_x0=profit_total_per_x0,
+        profit_total_usdc=profit_total_usdc,
     )
 
 def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, grid_n: int) -> pd.DataFrame:
@@ -930,6 +1058,7 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     x0 = df['x0'].astype(float).to_numpy()
     y0 = df['y0'].astype(float).to_numpy()
     P0 = _safe_div(y0, x0)
+    usdc_per_weth_q96 = _usdc_per_weth_for_rows(df, P0)
 
     # Determine victim direction: x2y means victim inputs token0; y2x means victim inputs token1
     if 'front_dir' in df.columns:
@@ -952,6 +1081,11 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     a1_in  = np.maximum(front_a1, 0.0) + np.maximum(back_a1, 0.0)
     a1_out = np.maximum(-front_a1, 0.0) + np.maximum(-back_a1, 0.0)
     profit_token0_base = (a0_out - a0_in) + _safe_div((a1_out - a1_in), P0)
+    profit_usdc_base = _usdc_weth_raw_value_usdc(
+        a0_out - a0_in,
+        a1_out - a1_in,
+        usdc_per_weth_q96,
+    )
 
     # Victim flow and normalized sizes (σ): treat event deltas as *gross*.
     S0_gross = df['S_net_token0'].astype(float).to_numpy()
@@ -977,7 +1111,13 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     S_input_gross_native = np.where(dir_x2y, S0_gross, S1_gross)
     fee_native = f * S_input_gross_native * lp_share
     jit_fee_token0 = np.where(dir_x2y, fee_native, _safe_div(fee_native, P0))
+    jit_fee_usdc = np.where(
+        dir_x2y,
+        _token0_raw_to_usdc(fee_native),
+        _token1_raw_to_usdc(fee_native, usdc_per_weth_q96),
+    )
     jit_fee_token0 = np.where(is_jit_sandwich & np.isfinite(jit_fee_token0) & (lp_share > 0), jit_fee_token0, 0.0)
+    jit_fee_usdc = np.where(is_jit_sandwich & np.isfinite(jit_fee_usdc) & (lp_share > 0), jit_fee_usdc, 0.0)
 
     # LP token delta term (burn−mint), valued in token0
     mint_amount0 = df.get('mint_amount0', pd.Series(index=df.index)).astype(float).fillna(0.0).to_numpy()
@@ -986,12 +1126,19 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     burn_amount1 = df.get('burn_amount1', pd.Series(index=df.index)).astype(float).fillna(0.0).to_numpy()
 
     lp_token_delta_token0 = (burn_amount0 - mint_amount0) + _safe_div((burn_amount1 - mint_amount1), P0)
+    lp_token_delta_usdc = _usdc_weth_raw_value_usdc(
+        burn_amount0 - mint_amount0,
+        burn_amount1 - mint_amount1,
+        usdc_per_weth_q96,
+    )
     # Keep it only on JIT-Sandwich rows (else 0)
     lp_token_delta_token0 = np.where(is_jit_sandwich, lp_token_delta_token0, 0.0)
+    lp_token_delta_usdc = np.where(is_jit_sandwich, lp_token_delta_usdc, 0.0)
 
     # Total profit in token0 now includes: base sandwich + JIT fees + LP token delta
     profit_token0 = profit_token0_base + jit_fee_token0 + lp_token_delta_token0
     profit_per_x0 = _safe_div(profit_token0, x0)
+    profit_usdc = profit_usdc_base + jit_fee_usdc + lp_token_delta_usdc
 
     # Theoretical price impact, backrun thresholds & envelopes
     I_theory = np.where(dir_x2y,
@@ -1034,6 +1181,9 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
 
     sand_pi_obs_per_x0  = _safe_div(sand_pi_obs_token0,  x0)
     sand_pi_star_per_x0 = _safe_div(sand_pi_star_token0, x0)
+    br_pi_star_usdc = _token0_raw_to_usdc(br_pi_star_token0)
+    sand_pi_obs_usdc = _token0_raw_to_usdc(sand_pi_obs_token0)
+    sand_pi_star_usdc = _token0_raw_to_usdc(sand_pi_star_token0)
 
     P_pre  = df['P_victim_pre'].astype(float).to_numpy()
     P_post = df['P_victim_post'].astype(float).to_numpy()
@@ -1060,14 +1210,19 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     out = df.assign(
         fee_fraction=f,
         r=r,
+        usdc_per_weth_q96=usdc_per_weth_q96,
         victim_dir=victim_dir,
         # components
         profit_token0_base=profit_token0_base,
+        profit_usdc_base=profit_usdc_base,
         jit_fee_token0=jit_fee_token0,
+        jit_fee_usdc=jit_fee_usdc,
         lp_token_delta_token0=lp_token_delta_token0,
+        lp_token_delta_usdc=lp_token_delta_usdc,
         # totals
         profit_token0=profit_token0,
         profit_per_x0=profit_per_x0,
+        profit_usdc=profit_usdc,
         eps_net=eps_net,
         eps_gross=eps_gross,
         sigma_net=sigma_native_net,
@@ -1080,8 +1235,11 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
         I_measured=I_measured,
         sigma_min_backrun=sigma_min_br,
         br_pi_star_token0=br_pi_star_token0,
+        br_pi_star_usdc=br_pi_star_usdc,
         sand_pi_obs_token0=sand_pi_obs_token0,
+        sand_pi_obs_usdc=sand_pi_obs_usdc,
         sand_pi_star_token0=sand_pi_star_token0,
+        sand_pi_star_usdc=sand_pi_star_usdc,
         br_pi_star_per_x0=br_pi_star_per_x0,
         sand_pi_obs_per_x0=sand_pi_obs_per_x0,
         sand_pi_star=sand_pi_star_per_x0,

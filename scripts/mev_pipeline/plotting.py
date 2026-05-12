@@ -77,6 +77,86 @@ def sigma_series(series: pd.Series, *, use_abs: bool) -> pd.Series:
     return sigma.abs() if use_abs else sigma
 
 
+def filter_self_funded_sandwiches(df_sand: pd.DataFrame) -> pd.DataFrame:
+    """
+    Keep classical sandwich rows whose front/back borrowed-token amounts match.
+
+    Parameters
+    ----------
+    df_sand:
+        Sandwich tidy dataframe. If a `pattern_type` column is present, only
+        `Classical` rows are considered; otherwise the input is assumed to be an
+        already-classical subset.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Copy of the self-funded classical subset.
+
+    Notes
+    -----
+    Direction matters: for `swap_x2y`, the borrowed token is token1; for
+    `swap_y2x`, the borrowed token is token0. Amount columns are gross pool
+    deltas and are compared directly in human token units.
+
+    Examples
+    --------
+    >>> df = pd.DataFrame({
+    ...     'pattern_type': ['Classical', 'JIT-Sandwich'],
+    ...     'front_dir': ['swap_x2y', 'swap_x2y'],
+    ...     'front_a0': [1, 1], 'back_a0': [2, 2],
+    ...     'front_a1': [3, 3], 'back_a1': [3, 3],
+    ... })
+    >>> len(filter_self_funded_sandwiches(df))
+    1
+    """
+    required = ["front_a0", "front_a1", "back_a0", "back_a1", "front_dir"]
+    require_columns(df_sand, required, dataset_name="Sandwich tidy output")
+
+    if "pattern_type" in df_sand.columns:
+        subset = df_sand[
+            df_sand["pattern_type"].astype(str).str.strip().str.lower().eq("classical")
+        ].copy()
+    else:
+        subset = df_sand.copy()
+    if subset.empty:
+        return subset
+
+    dec0 = subset.get("token0_decimals")
+    if dec0 is None:
+        dec0 = subset.get("dec0")
+    if dec0 is None:
+        dec0 = pd.Series(6, index=subset.index)
+    dec0 = dec0.astype(int)
+
+    dec1 = subset.get("token1_decimals")
+    if dec1 is None:
+        dec1 = subset.get("dec1")
+    if dec1 is None:
+        dec1 = pd.Series(18, index=subset.index)
+    dec1 = dec1.astype(int)
+
+    fa0 = pd.to_numeric(subset["front_a0"], errors="coerce").abs().to_numpy()
+    ba0 = pd.to_numeric(subset["back_a0"], errors="coerce").abs().to_numpy()
+    fa1 = pd.to_numeric(subset["front_a1"], errors="coerce").abs().to_numpy()
+    ba1 = pd.to_numeric(subset["back_a1"], errors="coerce").abs().to_numpy()
+
+    front_dir = subset["front_dir"].astype(str).to_numpy()
+    is_x2y = front_dir == "swap_x2y"
+
+    diff_token1 = (ba1 / (10.0 ** dec1)) - (fa1 / (10.0 ** dec1))
+    diff_token0 = (ba0 / (10.0 ** dec0)) - (fa0 / (10.0 ** dec0))
+    diff_tokens = np.where(is_x2y, diff_token1, diff_token0)
+
+    rtol = 2e-6
+    atol_token1 = 5.0 * (10.0 ** (-dec1))
+    atol_token0 = 5.0 * (10.0 ** (-dec0))
+    atol = np.where(is_x2y, atol_token1, atol_token0)
+
+    is_self_funded = np.isclose(diff_tokens, 0.0, rtol=rtol, atol=atol)
+    return subset.loc[is_self_funded].copy()
+
+
 def prepare_jit_frame(df_jit: pd.DataFrame, *, use_abs_sigma: bool, include_origin: bool) -> pd.DataFrame:
     """
     Prepare tidy JIT rows for plotting.

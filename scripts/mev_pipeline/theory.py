@@ -645,9 +645,62 @@ def mixed_profit_normalized(eps_gross: float, alpha: float, sigma_gross: float, 
     return numerator / denominator - eps_gross + alpha * sigma_gross / (1.0 + alpha)
 
 
-def sandwich_profit_star(sigma_gross: float, r: float, gamma: float, grid_n: int = 128) -> Tuple[float, float]:
+def _sandwich_unbounded_upper(sigma_gross: float, r: float) -> float:
+    """Find a finite search interval for an unbounded-slippage sandwich."""
+    upper = max(1.0, float(abs(sigma_gross)), 1e-9)
+    for _ in range(100):
+        profit_upper = sandwich_profit_normalized(upper, sigma_gross, r)
+        if np.isfinite(profit_upper) and profit_upper <= 0.0:
+            return upper
+        upper *= 2.0
+    return upper
+
+
+def _maximize_sandwich_bounded(
+    sigma_gross: float,
+    r: float,
+    upper: float,
+    *,
+    grid_n: int,
+) -> Tuple[float, float]:
+    """Maximize sandwich profit on a finite interval with grid plus ternary refinement."""
+    if not np.isfinite(upper) or upper <= 0.0:
+        return (0.0, 0.0)
+
+    grid = np.linspace(0.0, upper, int(max(2, grid_n)))
+    profits = np.array([sandwich_profit_normalized(eps, sigma_gross, r) for eps in grid], dtype=float)
+    if not np.isfinite(profits).any():
+        return (0.0, 0.0)
+    idx = int(np.nanargmax(profits))
+    lo = float(grid[max(0, idx - 1)])
+    hi = float(grid[min(len(grid) - 1, idx + 1)])
+
+    # The single-pool sandwich objective is single-peaked in the economically
+    # relevant region.  Refining the best grid cell prevents coarse-grid bias,
+    # especially when gamma >= 1 and the feasible interval is effectively
+    # unbounded.
+    for _ in range(80):
+        left = lo + (hi - lo) / 3.0
+        right = hi - (hi - lo) / 3.0
+        if sandwich_profit_normalized(left, sigma_gross, r) < sandwich_profit_normalized(right, sigma_gross, r):
+            lo = left
+        else:
+            hi = right
+    eps_star = 0.5 * (lo + hi)
+    pi_star = sandwich_profit_normalized(eps_star, sigma_gross, r)
+    if not np.isfinite(pi_star) or pi_star < 0.0:
+        return (0.0, 0.0)
+    return (float(eps_star), float(pi_star))
+
+
+def sandwich_profit_star(
+    sigma_gross: float,
+    r: float,
+    gamma: float,
+    grid_n: int = 512,
+) -> Tuple[float, float]:
     """
-    Maximize normalized sandwich profit on a grid under slippage constraints.
+    Maximize normalized sandwich profit under slippage constraints.
 
     Parameters
     ----------
@@ -658,7 +711,7 @@ def sandwich_profit_star(sigma_gross: float, r: float, gamma: float, grid_n: int
     gamma:
         Victim slippage tolerance.
     grid_n:
-        Number of grid points used for the maximization.
+        Number of grid points used before local refinement.
 
     Returns
     -------
@@ -667,23 +720,30 @@ def sandwich_profit_star(sigma_gross: float, r: float, gamma: float, grid_n: int
 
     Notes
     -----
-    This remains a simple grid search because the existing code prioritizes
-    robustness and readability over optimizer complexity.
+    Finite slippage caps are searched on `[0, eps_max]`.  When `gamma >= 1`,
+    the victim min-out constraint is non-binding and `eps_max` is infinite; in
+    that case the routine first finds a finite interval whose endpoint has
+    non-positive profit and then refines the maximum inside that interval.
 
     Examples
     --------
     >>> eps_star, pi_star = sandwich_profit_star(0.02, 0.9995, 0.01, grid_n=32)
     >>> eps_star >= 0 and pi_star >= 0
     True
+    >>> sandwich_profit_star(0.02, 0.9995, 1.0, grid_n=32)[1] > 0
+    True
     """
+    if not np.isfinite(sigma_gross) or sigma_gross < 0.0 or not np.isfinite(r) or r <= 0.0:
+        return (0.0, 0.0)
     eps_max = eps_max_under_slippage(sigma_gross, gamma, r)
-    if not np.isfinite(eps_max) or eps_max <= 0:
+    if eps_max <= 0:
+        return (0.0, 0.0)
+    if np.isinf(eps_max):
+        eps_max = _sandwich_unbounded_upper(sigma_gross, r)
+    elif not np.isfinite(eps_max):
         return (0.0, 0.0)
 
-    grid = np.linspace(0.0, eps_max, int(max(2, grid_n)))
-    profits = np.array([sandwich_profit_normalized(eps, sigma_gross, r) for eps in grid], dtype=float)
-    idx = int(np.nanargmax(profits))
-    return (float(grid[idx]), float(profits[idx]))
+    return _maximize_sandwich_bounded(sigma_gross, r, eps_max, grid_n=grid_n)
 
 
 def sigma_star_backrun_vs_jit(
