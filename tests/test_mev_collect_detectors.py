@@ -162,6 +162,101 @@ def test_detect_jit_in_block_finds_strict_mint_swap_burn_cycle():
     assert rows[0]["pattern_type"] == "Pure JIT"
     assert rows[0]["origin"] == "0xattacker"
     assert rows[0]["victim_txs"] == ["0xvictim"]
+    assert rows[0]["victim_input0_gross"] == pytest.approx(100.0)
+    assert rows[0]["victim_input1_gross"] == pytest.approx(0.0)
+    assert rows[0]["victim_direction_count"] == 1
+
+
+def test_detect_jit_in_block_rejects_victim_swap_without_directional_amounts():
+    df = pd.DataFrame(
+        [
+            _base_row(
+                eventType="Mint",
+                transactionHash="0xmint",
+                origin="0xattacker",
+                amount0=10.0,
+                amount1=10.0,
+                liquidityDelta=100.0,
+                tickLower=-10,
+                tickUpper=10,
+            ),
+            _base_row(logIndex=1, transactionHash="0xvictim", origin="0xvictim", amount0=0.0, amount1=0.0),
+            _base_row(
+                eventType="Burn",
+                logIndex=2,
+                transactionHash="0xburn",
+                origin="0xattacker",
+                amount0=11.0,
+                amount1=9.0,
+                liquidityDelta=-100.0,
+                tickLower=-10,
+                tickUpper=10,
+            ),
+        ]
+    )
+
+    rows = detect_jit_in_block(df, _schema(df))
+
+    assert rows == []
+
+
+def test_augment_jit_values_mixed_direction_victim_fees_without_netting_inputs():
+    x0, y0, sqrt_q96 = _reserves_for_usdc_weth_price(usdc_per_weth=2_000.0)
+    df = pd.DataFrame(
+        [
+            {
+                "x0": x0,
+                "y0": y0,
+                "sqrtP0_Q96": sqrt_q96,
+                "S_net_token0": 0.0,
+                "S_net_token1": 0.0,
+                "victim_input0_gross": 100_000_000.0,
+                "victim_input1_gross": 1_000_000_000_000_000_000.0,
+                "victim_direction_count": 2,
+                "attacker_liq_share": 0.5,
+                "mint_amount0": 0.0,
+                "mint_amount1": 0.0,
+                "burn_amount0": 0.0,
+                "burn_amount1": 0.0,
+            }
+        ]
+    )
+
+    augmented = augment_jit(df, fee_bps=5.0)
+
+    assert augmented.loc[0, "victim_dir"] == "mixed"
+    # 100 USDC input plus 1 WETH input at 2000 USDC/WETH, 5 bps fee, 50% LP share.
+    assert augmented.loc[0, "profit_fee_usdc"] == pytest.approx(0.525)
+    assert augmented.loc[0, "profit_total_usdc"] == pytest.approx(0.525)
+    assert pd.isna(augmented.loc[0, "sigma_gross"])
+
+
+def test_augment_jit_keeps_x2y_token0_fee_finite_without_token1_price():
+    df = pd.DataFrame(
+        [
+            {
+                "x0": 1_000_000_000.0,
+                "y0": float("nan"),
+                "S_net_token0": 100_000_000.0,
+                "S_net_token1": -50_000_000_000_000_000.0,
+                "victim_input0_gross": 100_000_000.0,
+                "victim_input1_gross": 0.0,
+                "victim_direction_count": 1,
+                "attacker_liq_share": 0.5,
+                "mint_amount0": 0.0,
+                "mint_amount1": 0.0,
+                "burn_amount0": 0.0,
+                "burn_amount1": 0.0,
+            }
+        ]
+    )
+
+    augmented = augment_jit(df, fee_bps=5.0)
+
+    assert augmented.loc[0, "victim_dir"] == "x2y"
+    assert augmented.loc[0, "profit_fee_token0"] == pytest.approx(25_000.0)
+    assert augmented.loc[0, "profit_fee_usdc"] == pytest.approx(0.025)
+    assert augmented.loc[0, "profit_total_usdc"] == pytest.approx(0.025)
 
 
 def test_detect_sandwich_in_block_finds_classical_pattern():
@@ -179,6 +274,56 @@ def test_detect_sandwich_in_block_finds_classical_pattern():
     assert rows[0]["pattern_type"] == "Classical"
     assert rows[0]["front_tx"] == "0xfront"
     assert rows[0]["back_tx"] == "0xback"
+
+
+def test_detect_sandwich_in_block_rejects_jit_sandwich_burn_for_different_range():
+    df = pd.DataFrame(
+        [
+            _base_row(transactionHash="0xfront", origin="0xattacker", amount0=10.0, amount1=-9.0),
+            _base_row(
+                eventType="Mint",
+                logIndex=1,
+                transactionHash="0xmint",
+                origin="0xattacker",
+                amount0=10.0,
+                amount1=10.0,
+                liquidityDelta=100.0,
+                tickLower=-10,
+                tickUpper=10,
+            ),
+            _base_row(logIndex=2, transactionHash="0xvictim", origin="0xvictim", amount0=100.0, amount1=-90.0),
+            _base_row(
+                eventType="Burn",
+                logIndex=3,
+                transactionHash="0xburn-other-range",
+                origin="0xattacker",
+                amount0=11.0,
+                amount1=9.0,
+                liquidityDelta=-100.0,
+                tickLower=10,
+                tickUpper=20,
+            ),
+            _base_row(logIndex=4, transactionHash="0xback", origin="0xattacker", amount0=-95.0, amount1=100.0),
+        ]
+    )
+
+    rows = detect_sandwich_in_block(df, _schema(df), min_victims=1)
+
+    assert rows == []
+
+
+def test_detect_sandwich_in_block_rejects_front_swap_without_directional_amounts():
+    df = pd.DataFrame(
+        [
+            _base_row(transactionHash="0xfront", origin="0xattacker", amount0=0.0, amount1=0.0),
+            _base_row(logIndex=1, transactionHash="0xvictim", origin="0xvictim", amount0=-100.0, amount1=90.0),
+            _base_row(logIndex=2, transactionHash="0xback", origin="0xattacker", amount0=95.0, amount1=-100.0),
+        ]
+    )
+
+    rows = detect_sandwich_in_block(df, _schema(df), min_victims=1)
+
+    assert rows == []
 
 
 def test_augment_jit_adds_realized_profit_usdc_from_sqrt_price_q96():

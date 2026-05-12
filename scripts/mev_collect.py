@@ -335,6 +335,37 @@ def _dir_from_amounts(a0: float, a1: float) -> Optional[str]:
         return 'swap_y2x'
     return None
 
+
+def _is_directional_swap(a0: float, a1: float) -> bool:
+    """Return True only when swap amounts imply one token in and one out."""
+    return _dir_from_amounts(a0, a1) is not None
+
+
+def _same_tick_range(arr: Dict[str, Any], idx: int, lower: float, upper: float) -> bool:
+    """Check that a liquidity event uses the same finite tick range."""
+    return (
+        np.isfinite(arr['tlo'][idx])
+        and np.isfinite(arr['thi'][idx])
+        and np.isfinite(lower)
+        and np.isfinite(upper)
+        and arr['tlo'][idx] == lower
+        and arr['thi'][idx] == upper
+    )
+
+
+def _victim_input_sums(arr: Dict[str, Any], swaps_idx: List[int]) -> Tuple[float, float, int]:
+    """Return gross victim input by token and the number of directions present."""
+    input0 = 0.0
+    input1 = 0.0
+    for idx in swaps_idx:
+        direction = _dir_from_amounts(arr['a0'][idx], arr['a1'][idx])
+        if direction == 'swap_x2y':
+            input0 += float(arr['a0'][idx])
+        elif direction == 'swap_y2x':
+            input1 += float(arr['a1'][idx])
+    direction_count = int(input0 > 0.0) + int(input1 > 0.0)
+    return input0, input1, direction_count
+
 def detect_reverse_backrun_in_block(sub: pd.DataFrame, schema: Schema) -> List[Dict[str, Any]]:
     """
     Reverse back-run arbitrage (strict, single-pool, same-block adjacency)
@@ -344,20 +375,15 @@ def detect_reverse_backrun_in_block(sub: pd.DataFrame, schema: Schema) -> List[D
     rows: List[Dict[str, Any]] = []
 
     for i in range(n - 1):
-        # victim must be a swap
-        is_swap_i = (arr['ev'][i] == 'swap') or arr['ev'][i].startswith('swap_') or (_dir_from_amounts(arr['a0'][i], arr['a1'][i]) is not None)
-        if not is_swap_i:
+        # victim and back-run rows must have directional swap amounts.
+        dir_i = _dir_from_amounts(arr['a0'][i], arr['a1'][i])
+        if dir_i is None:
             continue
 
         # immediately next must be a swap in the opposite direction by a different origin
         j = i + 1
-        is_swap_j = (arr['ev'][j] == 'swap') or arr['ev'][j].startswith('swap_') or (_dir_from_amounts(arr['a0'][j], arr['a1'][j]) is not None)
-        if not is_swap_j:
-            continue
-
-        dir_i = _dir_from_amounts(arr['a0'][i], arr['a1'][i])
         dir_j = _dir_from_amounts(arr['a0'][j], arr['a1'][j])
-        if dir_i is None or dir_j is None:
+        if dir_j is None:
             continue
         if dir_i == dir_j:  # must be opposite
             continue
@@ -419,16 +445,15 @@ def detect_jit_in_block(sub: pd.DataFrame, schema: Schema) -> List[Dict[str, Any
             swaps_idx: List[int] = []
             j = i + 1
             while j < n:
-                # victim swap? (swap event & not attacker)
-                is_swap = (arr['ev'][j] == 'swap') or arr['ev'][j].startswith('swap_') or (_dir_from_amounts(arr['a0'][j], arr['a1'][j]) is not None)
-                if is_swap and arr['origins'][j] != attacker:
+                # victim swap? require directional pool deltas and a non-attacker origin
+                if _is_directional_swap(arr['a0'][j], arr['a1'][j]) and arr['origins'][j] != attacker:
                     swaps_idx.append(j)
                     j += 1
                     continue
                 break  # first non-victim ends the contiguous victim span
 
             # need ≥1 victim and next must be the burn by the same attacker (same range), immediately
-            if swaps_idx and j < n and arr['ev'][j] == 'burn' and arr['origins'][j] == attacker and arr['tlo'][j] == lower and arr['thi'][j] == upper:
+            if swaps_idx and j < n and arr['ev'][j] == 'burn' and arr['origins'][j] == attacker and _same_tick_range(arr, j, lower, upper):
                 burn_idx = j
 
                 first_swap = swaps_idx[0]
@@ -444,6 +469,7 @@ def detect_jit_in_block(sub: pd.DataFrame, schema: Schema) -> List[Dict[str, Any
 
                 vict_a0 = float(np.nansum(arr['a0'][first_swap:last_swap+1]))
                 vict_a1 = float(np.nansum(arr['a1'][first_swap:last_swap+1]))
+                victim_input0_gross, victim_input1_gross, victim_direction_count = _victim_input_sums(arr, swaps_idx)
                 mint_amount = float(arr['amt'][mint_idx]) if not np.isnan(arr['amt'][mint_idx]) else np.nan
                 burn_amount = float(arr['amt'][burn_idx]) if not np.isnan(arr['amt'][burn_idx]) else np.nan
 
@@ -469,6 +495,9 @@ def detect_jit_in_block(sub: pd.DataFrame, schema: Schema) -> List[Dict[str, Any
                     victim_txs=[arr['tx'][k] for k in swaps_idx],
                     L0=L0, sqrtP0_Q96=SQ0, x0=x0, y0=y0,
                     S_net_token0=vict_a0, S_net_token1=vict_a1,
+                    victim_input0_gross=victim_input0_gross,
+                    victim_input1_gross=victim_input1_gross,
+                    victim_direction_count=victim_direction_count,
                     mint_amount=mint_amount,
                     burn_amount=burn_amount,
                     mint_amount0=mint_amount0,
@@ -501,13 +530,11 @@ def detect_sandwich_in_block(sub: pd.DataFrame, schema: Schema, min_victims: int
 
     i = 0
     while i < n:
-        # front-run candidate
-        is_swap = (arr['ev'][i] == 'swap') or arr['ev'][i].startswith('swap_') or (_dir_from_amounts(arr['a0'][i], arr['a1'][i]) is not None)
-        if not is_swap:
+        front_dir = _dir_from_amounts(arr['a0'][i], arr['a1'][i])
+        if front_dir is None:
             i += 1
             continue
 
-        front_dir = _dir_from_amounts(arr['a0'][i], arr['a1'][i]) or ('swap_x2y' if (arr['a0'][i] > 0) else 'swap_y2x')
         back_dir  = 'swap_x2y' if front_dir == 'swap_y2x' else 'swap_y2x'
         attacker  = arr['origins'][i]
 
@@ -525,8 +552,8 @@ def detect_sandwich_in_block(sub: pd.DataFrame, schema: Schema, min_victims: int
             victims, victim_idx, victim_hashes = [], [], []
             k = mint_idx + 1
             while k < n:
-                is_swap_k = (arr['ev'][k] == 'swap') or arr['ev'][k].startswith('swap_') or (_dir_from_amounts(arr['a0'][k], arr['a1'][k]) is not None)
-                if is_swap_k and (_dir_from_amounts(arr['a0'][k], arr['a1'][k]) == front_dir) and (arr['origins'][k] != attacker):
+                victim_dir_k = _dir_from_amounts(arr['a0'][k], arr['a1'][k])
+                if victim_dir_k == front_dir and (arr['origins'][k] != attacker):
                     victims.append([arr['a0'][k], arr['a1'][k]])
                     victim_idx.append(k)
                     victim_hashes.append(arr['tx'][k])
@@ -535,7 +562,7 @@ def detect_sandwich_in_block(sub: pd.DataFrame, schema: Schema, min_victims: int
                 break  # end of the strictly consecutive victim window
 
             # need ≥ min_victims victims and next must be burn(attacker), then next must be back-run(attacker, back_dir)
-            if len(victims) >= min_victims and k < n and arr['ev'][k] == 'burn' and arr['origins'][k] == attacker:
+            if len(victims) >= min_victims and k < n and arr['ev'][k] == 'burn' and arr['origins'][k] == attacker and _same_tick_range(arr, k, arr['tlo'][mint_idx], arr['thi'][mint_idx]):
                 burn_idx = k
                 back_idx = k + 1 if (k + 1 < n and (_dir_from_amounts(arr['a0'][k + 1], arr['a1'][k + 1]) == back_dir) and (arr['origins'][k + 1] == attacker)) else None
                 if back_idx is not None:
@@ -594,8 +621,8 @@ def detect_sandwich_in_block(sub: pd.DataFrame, schema: Schema, min_victims: int
         victims, victim_idx, victim_hashes = [], [], []
         k = i + 1
         while k < n:
-            is_swap_k = (arr['ev'][k] == 'swap') or arr['ev'][k].startswith('swap_') or (_dir_from_amounts(arr['a0'][k], arr['a1'][k]) is not None)
-            if is_swap_k and (_dir_from_amounts(arr['a0'][k], arr['a1'][k]) == front_dir) and (arr['origins'][k] != attacker):
+            victim_dir_k = _dir_from_amounts(arr['a0'][k], arr['a1'][k])
+            if victim_dir_k == front_dir and (arr['origins'][k] != attacker):
                 victims.append([arr['a0'][k], arr['a1'][k]])
                 victim_idx.append(k)
                 victim_hashes.append(arr['tx'][k])
@@ -755,7 +782,16 @@ def _token0_raw_to_usdc(amount0_raw: np.ndarray) -> np.ndarray:
 
 def _token1_raw_to_usdc(amount1_raw: np.ndarray, usdc_per_weth: np.ndarray) -> np.ndarray:
     """Convert raw token1 units to human USDC for token1=WETH."""
-    return _safe_div(amount1_raw, 10.0 ** WETH_TOKEN1_DECIMALS) * usdc_per_weth
+    amount1_raw = np.asarray(amount1_raw, dtype=float)
+    converted = _safe_div(amount1_raw, 10.0 ** WETH_TOKEN1_DECIMALS) * usdc_per_weth
+    return np.where(np.isfinite(amount1_raw) & (amount1_raw == 0.0), 0.0, converted)
+
+
+def _token1_raw_to_token0(amount1_raw: np.ndarray, raw_token1_per_token0: np.ndarray) -> np.ndarray:
+    """Value raw token1 amounts in raw token0 units, preserving zero inactive legs."""
+    amount1_raw = np.asarray(amount1_raw, dtype=float)
+    converted = _safe_div(amount1_raw, raw_token1_per_token0)
+    return np.where(np.isfinite(amount1_raw) & (amount1_raw == 0.0), 0.0, converted)
 
 
 def _usdc_weth_raw_value_usdc(
@@ -862,7 +898,7 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     x_get  = np.where(back_y2x, -back_a0,     0.0)
     y_cost = np.where(back_y2x,  back_a1, 0.0)
     y_get  = np.where(back_x2y, -back_a1,     0.0)
-    profit_obs_token0 = (x_get - x_cost) + _safe_div((y_get - y_cost), P0)
+    profit_obs_token0 = (x_get - x_cost) + _token1_raw_to_token0(y_get - y_cost, P0)
     profit_obs_per_x0 = _safe_div(profit_obs_token0, x0)
     profit_obs_usdc = _usdc_weth_raw_value_usdc(
         x_get - x_cost,
@@ -973,12 +1009,32 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
     S0_gross = df['S_net_token0'].astype(float).to_numpy()
     S1_gross = df['S_net_token1'].astype(float).to_numpy()
 
-    dir_x2y = S0_gross >= 0
-    victim_dir = np.where(dir_x2y, 'x2y', 'y2x')
+    if {'victim_input0_gross', 'victim_input1_gross'}.issubset(df.columns):
+        victim_input0_gross = df['victim_input0_gross'].astype(float).to_numpy()
+        victim_input1_gross = df['victim_input1_gross'].astype(float).to_numpy()
+    else:
+        # Backward-compatible fallback for cached outputs produced before these
+        # columns existed.  This is only exact for single-direction JIT cycles.
+        victim_input0_gross = np.where(S0_gross > 0.0, S0_gross, 0.0)
+        victim_input1_gross = np.where(S1_gross > 0.0, S1_gross, 0.0)
+
+    if 'victim_direction_count' in df.columns:
+        victim_direction_count = df['victim_direction_count'].astype(float).to_numpy()
+    else:
+        victim_direction_count = (victim_input0_gross > 0.0).astype(int) + (victim_input1_gross > 0.0).astype(int)
+
+    dir_x2y = (victim_input0_gross > 0.0) & (victim_input1_gross <= 0.0)
+    dir_y2x = (victim_input1_gross > 0.0) & (victim_input0_gross <= 0.0)
+    dir_mixed = (victim_input0_gross > 0.0) & (victim_input1_gross > 0.0)
+    victim_dir = np.where(dir_mixed, 'mixed', np.where(dir_x2y, 'x2y', np.where(dir_y2x, 'y2x', 'unknown')))
 
     sigma0_gross = _safe_div(S0_gross, x0)
     sigma1_gross = _safe_div(S1_gross, y0)
-    sigma_native_gross = np.where(dir_x2y, sigma0_gross, sigma1_gross)
+    sigma_native_gross = np.where(
+        dir_x2y,
+        _safe_div(victim_input0_gross, x0),
+        np.where(dir_y2x, _safe_div(victim_input1_gross, y0), np.nan),
+    )
     sigma0_net = r * sigma0_gross
     sigma1_net = r * sigma1_gross
     sigma_native_net = r * sigma_native_gross
@@ -986,17 +1042,10 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
     
     # --- 1. Calculate Fee Revenue Component ---
     # This is the profit from fees collected, based on the attacker's share of liquidity.
-    profit_fee_token0 = np.where(
-        dir_x2y,
-        f * S0_gross * share,
-        f * share * _safe_div(S1_gross, P0)
-    )
-    fee_native_raw = f * np.where(dir_x2y, S0_gross, S1_gross) * share
-    profit_fee_usdc = np.where(
-        dir_x2y,
-        _token0_raw_to_usdc(fee_native_raw),
-        _token1_raw_to_usdc(fee_native_raw, usdc_per_weth_q96),
-    )
+    fee0_raw = f * victim_input0_gross * share
+    fee1_raw = f * victim_input1_gross * share
+    profit_fee_token0 = fee0_raw + _token1_raw_to_token0(fee1_raw, P0)
+    profit_fee_usdc = _usdc_weth_raw_value_usdc(fee0_raw, fee1_raw, usdc_per_weth_q96)
 
     # --- 2. Calculate Inventory Change (Impermanent Loss) Component ---
     # This is the PnL from the rebalancing of the LP's assets.
@@ -1011,7 +1060,7 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
     # Value of inventory change, in token0 units
     delta_a0 = burn_a0 - mint_a0
     delta_a1 = burn_a1 - mint_a1
-    profit_il_token0 = delta_a0 + _safe_div(delta_a1, P0)
+    profit_il_token0 = delta_a0 + _token1_raw_to_token0(delta_a1, P0)
     lp_inventory_change_usdc = _usdc_weth_raw_value_usdc(delta_a0, delta_a1, usdc_per_weth_q96)
 
     # --- 3. Calculate Total Empirical Profit ---
@@ -1031,6 +1080,9 @@ def augment_jit(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
         r=r,
         usdc_per_weth_q96=usdc_per_weth_q96,
         victim_dir=victim_dir,
+        victim_input0_gross=victim_input0_gross,
+        victim_input1_gross=victim_input1_gross,
+        victim_direction_count=victim_direction_count,
         sigma_net=sigma_native_net,
         sigma_gross=sigma_native_gross,
         sigma0_net=sigma0_net,
@@ -1080,7 +1132,7 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     a0_out = np.maximum(-front_a0, 0.0) + np.maximum(-back_a0, 0.0)
     a1_in  = np.maximum(front_a1, 0.0) + np.maximum(back_a1, 0.0)
     a1_out = np.maximum(-front_a1, 0.0) + np.maximum(-back_a1, 0.0)
-    profit_token0_base = (a0_out - a0_in) + _safe_div((a1_out - a1_in), P0)
+    profit_token0_base = (a0_out - a0_in) + _token1_raw_to_token0(a1_out - a1_in, P0)
     profit_usdc_base = _usdc_weth_raw_value_usdc(
         a0_out - a0_in,
         a1_out - a1_in,
@@ -1125,7 +1177,7 @@ def augment_sandwich(df: pd.DataFrame, fee_bps: Optional[float], gamma: float, g
     burn_amount0 = df.get('burn_amount0', pd.Series(index=df.index)).astype(float).fillna(0.0).to_numpy()
     burn_amount1 = df.get('burn_amount1', pd.Series(index=df.index)).astype(float).fillna(0.0).to_numpy()
 
-    lp_token_delta_token0 = (burn_amount0 - mint_amount0) + _safe_div((burn_amount1 - mint_amount1), P0)
+    lp_token_delta_token0 = (burn_amount0 - mint_amount0) + _token1_raw_to_token0(burn_amount1 - mint_amount1, P0)
     lp_token_delta_usdc = _usdc_weth_raw_value_usdc(
         burn_amount0 - mint_amount0,
         burn_amount1 - mint_amount1,
