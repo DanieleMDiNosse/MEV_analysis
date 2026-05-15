@@ -27,6 +27,8 @@ from mev_pipeline.theory import (
 )
 
 
+REVERSE_BACKRUN_PROFIT_LABEL = "candidate"
+
 OUTPUT_COLUMNS = [
     "bundle_key",
     "source_file",
@@ -403,6 +405,44 @@ def build_self_funded_key_set(self_funded: pd.DataFrame) -> set[str]:
     return {sandwich_bundle_key(row) for _, row in classical.iterrows()}
 
 
+def count_matching_self_funded_classical(sandwich: pd.DataFrame, self_funded_keys: set[str]) -> int:
+    """
+    Count self-funded classical keys that exist in the current sandwich sample.
+
+    Parameters
+    ----------
+    sandwich:
+        Full tidy sandwich dataframe.
+    self_funded_keys:
+        Keys built from the self-funded subset file.
+
+    Returns
+    -------
+    int
+        Number of current classical sandwich rows flagged as self-funded.
+
+    Notes
+    -----
+    Self-funded subset files can be stale relative to a regenerated full
+    sandwich file.  Validation should expect the intersection with the current
+    full sample, not every key in the subset file.
+
+    Examples
+    --------
+    >>> count_matching_self_funded_classical(pd.DataFrame(), set())
+    0
+    """
+    if sandwich.empty or not self_funded_keys:
+        return 0
+    require_columns(
+        sandwich,
+        ["pattern_type", "block_number", "front_tx", "back_tx", "victim_txs"],
+        label="sandwich self-funded intersection",
+    )
+    classical = sandwich.loc[sandwich["pattern_type"].eq("Classical")]
+    return sum(sandwich_bundle_key(row) in self_funded_keys for _, row in classical.iterrows())
+
+
 def build_jit_rows(jit: pd.DataFrame, source_file: Path) -> pd.DataFrame:
     """
     Build event-level rows for pure JIT.
@@ -654,6 +694,35 @@ def build_sandwich_rows(
     return finalize_residual_columns(out)
 
 
+def filter_reverse_backrun_profit_sample(reverse: pd.DataFrame) -> pd.DataFrame:
+    """
+    Keep the reverse back-run rows used in profit-analysis diagnostics.
+
+    Parameters
+    ----------
+    reverse:
+        Reverse back-run tidy dataframe containing `reverse_label`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Copy restricted to rows labeled as candidate reverse back-runs.
+
+    Notes
+    -----
+    The raw reverse detector intentionally over-collects adjacent opposite-side
+    swaps.  Section 3 profit diagnostics use only `reverse_label == "candidate"`
+    because subthreshold/no-reversion rows are treated as heuristic noise.
+
+    Examples
+    --------
+    >>> filter_reverse_backrun_profit_sample(pd.DataFrame({"reverse_label": ["candidate", "subthreshold"]})).shape[0]
+    1
+    """
+    require_columns(reverse, ["reverse_label"], label="reverse back-run profit sample")
+    return reverse.loc[reverse["reverse_label"].astype(str).eq(REVERSE_BACKRUN_PROFIT_LABEL)].copy()
+
+
 def build_reverse_backrun_rows(reverse: pd.DataFrame, source_file: Path) -> pd.DataFrame:
     """
     Build event-level rows for reverse back-runs.
@@ -673,8 +742,10 @@ def build_reverse_backrun_rows(reverse: pd.DataFrame, source_file: Path) -> pd.D
     Notes
     -----
     The theory value is the optimal back-run value at the observed victim size.
-    Results are stratified by `reverse_label` because most rows are
-    subthreshold and should not be pooled blindly.
+    The raw detector over-collects adjacent opposite-side swaps, so this profit
+    analysis keeps only rows labeled `candidate`; subthreshold and failed-
+    reversion rows remain available in the tidy input as detection diagnostics
+    but are not pooled into the realized-profit comparison.
 
     Examples
     --------
@@ -699,7 +770,7 @@ def build_reverse_backrun_rows(reverse: pd.DataFrame, source_file: Path) -> pd.D
         "reverse_label",
     ]
     require_columns(reverse, required, label=str(source_file))
-    work = reverse.copy()
+    work = filter_reverse_backrun_profit_sample(reverse)
     work["source_row"] = work.index.astype(int)
     work["bundle_key"] = [reverse_bundle_key(row) for _, row in work.iterrows()]
 
@@ -851,7 +922,6 @@ def validate_event_level_output(
         raise ValueError(f"Duplicate bundle keys in event-level output: {duplicates}")
 
     numeric_required = [
-        "sigma_gross",
         "r",
         "x0",
         "y0",
@@ -864,6 +934,10 @@ def validate_event_level_output(
             raise ValueError(f"Column {column} must be finite for every row.")
 
     comparable = df["comparable"].astype(bool)
+    sigma = pd.to_numeric(df["sigma_gross"], errors="coerce")
+    if not np.isfinite(sigma.loc[comparable]).all():
+        raise ValueError("Comparable rows must have finite sigma_gross.")
+
     theory = pd.to_numeric(df["theory_profit_per_x0"], errors="coerce")
     residual = pd.to_numeric(df["residual_per_x0"], errors="coerce")
     if not np.isfinite(theory.loc[comparable]).all():
@@ -992,9 +1066,9 @@ def main() -> None:
         "Classical": int(sandwich["pattern_type"].eq("Classical").sum()),
         "JIT-Sandwich": int(sandwich["pattern_type"].eq("JIT-Sandwich").sum()),
         "Pure JIT": int(jit["pattern_type"].eq("Pure JIT").sum()),
-        "ReverseBackrun": len(reverse),
+        "ReverseBackrun": len(filter_reverse_backrun_profit_sample(reverse)),
     }
-    expected_self_funded_classical = len(self_funded_keys)
+    expected_self_funded_classical = count_matching_self_funded_classical(sandwich, self_funded_keys)
     validate_event_level_output(
         output,
         expected_counts=expected_counts,

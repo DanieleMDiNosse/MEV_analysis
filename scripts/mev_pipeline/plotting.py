@@ -345,7 +345,9 @@ def prepare_backrun_frame(
     Notes
     -----
     Reverse back-run plots use the observed profit column `profit_obs_per_x0`.
-    When the dataframe has `r`, the threshold is recomputed as
+    When a `reverse_label` column is present, only rows labeled `candidate` are
+    plotted so the realized-profit displays match the Section 3 profit-analysis
+    sample.  When the dataframe has `r`, the threshold is recomputed as
     `sigma <= (1/sqrt(r)-1)/r`; otherwise the legacy `viable_sigma` flag is
     used as a fallback.
 
@@ -356,6 +358,10 @@ def prepare_backrun_frame(
     """
     if df_backrun.empty:
         return pd.DataFrame()
+    if "reverse_label" in df_backrun.columns:
+        df_backrun = df_backrun.loc[df_backrun["reverse_label"].astype(str).eq("candidate")].copy()
+        if df_backrun.empty:
+            return pd.DataFrame()
 
     required = ["sigma_gross", "profit_obs_per_x0"]
     if include_origin:

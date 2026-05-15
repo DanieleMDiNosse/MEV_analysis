@@ -27,6 +27,7 @@ from mev_pipeline.theory import (
 )
 from section3_event_level_theory_vs_realized import (
     alpha_from_liquidity_share,
+    filter_reverse_backrun_profit_sample,
     jit_bundle_key,
     normalize_hash,
     parse_tx_list,
@@ -241,7 +242,9 @@ def build_victim_hash_frame(
     Notes
     -----
     Multiple victim swaps in one detected event remain separate links.  Event
-    coverage is aggregated later.
+    coverage is aggregated later.  Reverse back-run links use the same
+    candidate-only profit-analysis sample as the gross, gas, and tick
+    diagnostics.
 
     Examples
     --------
@@ -319,10 +322,10 @@ def build_victim_hash_frame(
 
     require_columns(
         reverse,
-        ["block_number", "pattern_type", "arb_origin", "victim_tx", "back_tx", "sigma_gross", "r"],
+        ["block_number", "pattern_type", "arb_origin", "victim_tx", "back_tx", "sigma_gross", "r", "reverse_label"],
         label=str(reverse_path),
     )
-    reverse_work = reverse.copy()
+    reverse_work = filter_reverse_backrun_profit_sample(reverse)
     reverse_work["source_row"] = reverse_work.index.astype(int)
     for _, row in reverse_work.iterrows():
         rows.append(
@@ -1000,7 +1003,7 @@ def main() -> None:
         "Classical": int(sandwich["pattern_type"].eq("Classical").sum()),
         "JIT-Sandwich": int(sandwich["pattern_type"].eq("JIT-Sandwich").sum()),
         "Pure JIT": int(jit["pattern_type"].eq("Pure JIT").sum()),
-        "ReverseBackrun": len(reverse),
+        "ReverseBackrun": len(filter_reverse_backrun_profit_sample(reverse)),
     }
     validate_slippage_outputs(
         event_level,

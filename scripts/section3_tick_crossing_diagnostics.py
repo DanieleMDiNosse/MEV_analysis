@@ -18,6 +18,7 @@ import pandas as pd
 
 from mev_pipeline.paths import MEV_OUT_DIR, discover_default_event_dataset, discover_tidy_path
 from section3_event_level_theory_vs_realized import (
+    filter_reverse_backrun_profit_sample,
     jit_bundle_key,
     normalize_hash,
     parse_tx_list,
@@ -293,10 +294,10 @@ def build_bundle_table(jit: pd.DataFrame, sandwich: pd.DataFrame, reverse: pd.Da
 
     require_columns(
         reverse,
-        ["block_number", "pattern_type", "arb_origin", "victim_tx", "back_tx"],
+        ["block_number", "pattern_type", "arb_origin", "victim_tx", "back_tx", "reverse_label"],
         label="reverse",
     )
-    reverse_work = reverse.copy()
+    reverse_work = filter_reverse_backrun_profit_sample(reverse)
     reverse_work["source_row"] = reverse_work.index.astype(int)
     reverse_rows = []
     for _, row in reverse_work.iterrows():
@@ -824,7 +825,7 @@ def main() -> None:
         "Classical": int(sandwich["pattern_type"].eq("Classical").sum()),
         "JIT-Sandwich": int(sandwich["pattern_type"].eq("JIT-Sandwich").sum()),
         "Pure JIT": int(jit["pattern_type"].eq("Pure JIT").sum()),
-        "ReverseBackrun": len(reverse),
+        "ReverseBackrun": len(filter_reverse_backrun_profit_sample(reverse)),
     }
     validate_tick_diagnostics(diagnostics, expected_counts=expected_counts)
 

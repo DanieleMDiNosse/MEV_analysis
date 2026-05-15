@@ -17,6 +17,7 @@ import pandas as pd
 
 from mev_pipeline.paths import DATA_DIR, MEV_OUT_DIR, discover_tidy_path
 from section3_event_level_theory_vs_realized import (
+    filter_reverse_backrun_profit_sample,
     jit_bundle_key,
     normalize_hash,
     reverse_bundle_key,
@@ -361,7 +362,9 @@ def standardize_backrun(reverse: pd.DataFrame, source_file: Path) -> pd.DataFram
 
     Notes
     -----
-    Reverse back-run gas uses only the searcher's back-run transaction.
+    Reverse back-run gas uses only the searcher's back-run transaction.  To
+    match the Section 3 profit sample, the reverse rows are restricted to
+    `reverse_label == "candidate"` before gas-only net profit is computed.
 
     Examples
     --------
@@ -377,9 +380,10 @@ def standardize_backrun(reverse: pd.DataFrame, source_file: Path) -> pd.DataFram
         "y0",
         "profit_obs_token0",
         "profit_obs_per_x0",
+        "reverse_label",
     ]
     require_columns(reverse, required, label=str(source_file))
-    work = reverse.copy()
+    work = filter_reverse_backrun_profit_sample(reverse)
     work["source_row"] = work.index.astype(int)
     controlled = [unique_hashes([row["back_tx"]]) for _, row in work.iterrows()]
     return pd.DataFrame(
@@ -630,7 +634,7 @@ def main() -> None:
         "Classical": int(sandwich["pattern_type"].eq("Classical").sum()),
         "JIT-Sandwich": int(sandwich["pattern_type"].eq("JIT-Sandwich").sum()),
         "Pure JIT": int(jit["pattern_type"].eq("Pure JIT").sum()),
-        "ReverseBackrun": len(reverse),
+        "ReverseBackrun": len(filter_reverse_backrun_profit_sample(reverse)),
     }
     validate_net_profit_output(output, expected_counts=expected_counts)
 

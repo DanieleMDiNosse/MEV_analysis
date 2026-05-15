@@ -1,0 +1,1103 @@
+
+
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{mathtools}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,shapes.geometric}
+\usepackage{siunitx}
+\usepackage[margin=0.8in]{geometry}
+
+\usepackage{authblk}
+\title{Profit Bounds for MEV Strategies in Uniswap v3: A Single-Tick Model and On-Chain Diagnostics}
+\author[1]{Daniele Maria Di Nosse\textsuperscript{\dag}}
+
+\affil[1]{Scuola Normale Superiore, Pisa, Italy}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\begin{center}
+  \footnotesize
+  \dag Corresponding author. Email: \texttt{daniele.dinosse@sns.it}
+\end{center}
+\begin{abstract}
+This paper develops a tractable Uniswap v3 framework for comparing the profitability of back-running arbitrage,
+sandwich attacks, just-in-time (JIT) liquidity provision, and mixed JIT+sandwich bundles. Under the standard single-tick
+equivalence, active liquidity is constant during each bundle leg and the pool can be represented by virtual reserves that
+follow constant-product updates. The resulting formulas give gross profit ceilings, and therefore upper bounds on the
+bribes a searcher can rationally pay for inclusion, as functions of swap size, fee tier, slippage tolerance, and temporary
+liquidity. The model shows how slippage constraints cap the optimal front-run, how JIT liquidity can relax that cap, and
+when mixed bundles can dominate pure JIT or classical sandwiching. Using on-chain data from the USDC--WETH 0.05\% pool in
+2023, the formulas are evaluated event by event with observed bundle parameters. The diagnostics separate gas costs,
+tick crossing, and calldata-slippage coverage. Because decoded slippage is only partially available, the empirical
+comparison reports both a full-sample observed-parameter benchmark and a complete-parameter subsample that also uses the
+decoded event-level slippage tolerance. The results support a ceiling interpretation of the model rather than a literal
+point-prediction interpretation for every realized event.
+\end{abstract}
+
+\section*{Introduction}
+
+Maximal Extractable Value (MEV) arises when transaction inclusion, ordering, or execution around user order flow can be
+used to capture surplus. In automated market makers, this problem is especially transparent. A large pending swap can
+move the pool price, generate fees, and create a predictable sequence of state changes. A searcher who can place
+transactions immediately before, after, or around that swap can therefore choose among several strategies: trading after
+the swap to arbitrage the induced price displacement, trading before and after the user in a sandwich, supplying
+temporary just-in-time liquidity, or combining aggressive and passive legs in a mixed bundle.
+
+Uniswap v3 is a useful setting for a mathematical treatment because its concentrated-liquidity design is complex enough
+to make the strategies economically distinct, but locally simple enough to admit tractable formulas. Within a single
+tick, active liquidity is fixed and the pool can be represented by virtual reserves. Swaps then follow the same
+constant-product logic as a simpler AMM, while an ultra-narrow JIT mint can be modeled as a temporary increase in active
+liquidity. This approximation is not a complete execution replay: large trades may cross ticks, liquidity is discrete,
+and observed bundles may use non-optimal parameters. It is nevertheless a useful benchmark because it isolates the core
+comparative statics of fee tier, swap size, slippage tolerance, and temporary liquidity.
+
+The objective of this paper is to compare the gross profitability of four MEV strategies around a large Uniswap v3 swap.
+These profits should be read as ceilings. After gas costs and any inclusion payment are subtracted, they determine the
+maximum bribe that a searcher can rationally pay while remaining profitable. This interpretation is intentionally weaker
+than point prediction: the model describes the best value available under simplified execution assumptions, while the
+empirical section uses observed on-chain bundles to test where those assumptions are informative and where they bind.
+
+\paragraph{Paper organization.}
+Section~\ref{sec:mathematical-overview} derives profit expressions for JIT liquidity provision, back-running arbitrage,
+sandwich attacks, and mixed JIT+sandwich bundles. Section~\ref{sec:empirical-profits} evaluates those formulas with
+event-level parameters from the USDC--WETH 0.05\% pool in 2023 and reports gas, tick-crossing, and calldata-slippage
+diagnostics. Appendix~\ref{app:tick-rules} collects tick-aware Uniswap v3 execution rules that relax the single-tick
+benchmark.
+
+\section{Mathematical overview of MEV strategies}
+\label{sec:mathematical-overview}
+An MEV searcher facing a large swap must decide which bundle, if any, is most profitable under the observed swap size
+and pool conditions. This section derives profit ceilings for four strategies:
+\begin{enumerate}
+    \item Just-in-Time (JIT) liquidity
+    \item Back-run arbitrage
+    \item Sandwich attack
+    \item Mixed JIT+sandwich strategy
+\end{enumerate}
+These profits, minus the gas fees paid to execute the bundle, correspond to the maximum bribe that the MEV searcher can
+pay to the block builder while still guaranteeing a positive profit. Unless otherwise stated, the numerical illustrations
+in this section set gas costs to zero and use $\gamma=1\%$ and $\alpha_{\max}=1$.
+Table \ref{tab:notation} summarizes the notation used in this section.
+
+Throughout this section we use the standard Uniswap v3 single-tick equivalence. Let $S=\sqrt{P}=\sqrt{Y/X}$ be the
+square-root price and let $L$ be active liquidity. Define the virtual reserves $\tilde{x}=L/S$ and $\tilde{y}=LS$.
+Within a tick, swaps update $(\tilde{x},\tilde{y})$ exactly as in a constant-product AMM, and an ultra-narrow JIT mint is
+a liquidity bump $L\mapsto(1+\alpha)L$ that leaves the price fixed. All formulas in this section hold if $x_i,y_i$ are
+interpreted as $\tilde{x}_i,\tilde{y}_i$ and no tick boundary is crossed during any leg (front-run, victim, burn, or
+back-run). Appendix~\ref{app:tick-rules} gives the tick-aware generalization, with multi-tick traversal and updates to $L$. To avoid
+overloading $S$, the victim input size is denoted by $q$ below.
+
+The analysis values every term in token $X$ using the pre‑strategy marginal price $P_0 = y_0/x_0$.
+
+We use the term "victim" for the user whose swap is included in the bundle, but the label is not always economically
+literal. In JIT liquidity provision, the strategy often benefits the user by reducing price impact through additional
+liquidity. In back-run arbitrage, the user's transaction remains unaffected because the arbitrage occurs after the user
+swap and does not inflict direct harm.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\hline
+\textbf{Symbol} & \textbf{Meaning} \\
+\hline
+$f$ & Uniswap fee rate (e.g., 0.0005, 0.003, 0.01) \\ \hline
+$q$ & Size of the victim's swap (in token $X$) \\ \hline
+$\sigma$ & Normalized victim's swap size, $q = \sigma x_0$ \\ \hline
+$r$ & Net input rate after fee, $r = 1 - f$ \\ \hline
+$s$ & Attacker front-run input (in token $X$) \\ \hline
+$\varepsilon$ & Normalized front-run size, $s = \varepsilon x_0$ \\ \hline
+$\alpha$ & Multiplier of the reserves chosen by the searcher for LP \\ \hline
+$x_0, y_0$ & Pool reserves before the beginning of the strategy \\ \hline
+$P_0$ & Marginal price of $X$ in terms of $Y$ before the beginning of the strategy, $P_0 = y_0/x_0$ \\ \hline
+$I$ & Price impact \\ \hline
+% $v$ & Net amount of token $X$ added by the victim, $v = r q$ \\ \hline
+$\Delta y_{\text{fr}}$ & Token $Y$ output from the front-run \\ \hline
+$\Delta y_{\text{br}}$ & Token $Y$ input in the back-run \\ \hline
+$\Delta x_{\text{br}}$ & Token $X$ output from the back-run \\ \hline
+% $q_{\text{br}}$ & Size of the back-running swap in token $X$, $q_{\text{br}} = r q$ \\ \hline
+$G_{\text{JIT}}$ & Gas cost of mint + burn operations for JIT \\ \hline
+$G_{\text{br}}$ & Gas cost of back-running swap \\ \hline
+$G_{\text{sand}}$ & Total gas paid by the sandwich attacker \\ \hline
+$m_{\text{JIT}}$ & Bribe or validator payment in JIT \\ \hline
+$m_{\text{br}}$ & Bribe or validator payment in back-run strategy \\ \hline
+$m_{\text{sand}}$ & Bribe or validator payment in sandwich attack \\ \hline
+\end{tabular}
+\caption{Unified notation for MEV strategy modeling.}
+\label{tab:notation}
+\end{table}
+
+
+
+\subsection{JIT profits}
+A JIT liquidity provider (LP) observes a pending swap of size $q$ from $X$ to $Y$ and constructs a bundle with three
+operations: mint immediately before the swap, let the user swap execute, and burn immediately afterward.
+
+\paragraph{Mint.} Just before the victim swap, the MEV searcher provides liquidity in an ultra-narrow tick range (typically, the smallest possible one dictated by the pool parameter \textit{tickSpacing}). If the current tokens' reserves are $x_0, y_0$, she provides $\alpha x_0$ and $\alpha y_0$, with $\alpha > 0$. Hence,  she owns a fraction $\frac{\alpha}{\alpha+1}$ of the range.
+The reserves are now
+
+\begin{equation}
+    (x_0,y_0) \mapsto (x_1,y_1) = \left(x_0(1+\alpha), y_0(1+\alpha)\right)
+\end{equation}
+\paragraph{Victim swap(s) (X$\to$Y).} The victim swaps $q=x_0\sigma$ units of token X for $\Delta y_v$ units of token Y, so
+\begin{equation}
+    x_1y_1 = (x_1+rq)(y_1-\Delta y_v) \implies\Delta y_v = \frac{y_0(1+\alpha) r \sigma}{1+\alpha+r\sigma}
+\end{equation}
+Therefore the reserves become
+\begin{equation}
+    (x_1,y_1) \mapsto(x_2,y_2) = \left(x_0(1+\alpha+r\sigma), \frac{y_0 (1+\alpha)^2}{1+\alpha+r\sigma}\right)
+\end{equation}
+\paragraph{Burn.} The MEV searcher then removes her liquidity, burning a fraction $\frac{\alpha}{\alpha+1}$ of the new reserves $(x_2, y_2)$.
+
+\begin{align}
+    \Delta x_{burn} &= \frac{\alpha}{1+\alpha}x_0(1+\alpha+r\sigma) \\
+    \Delta y_{burn} &= \frac{\alpha}{1+\alpha}\frac{y_0(1+\alpha)^2}{1+\alpha+r\sigma}
+\end{align}
+
+The difference between the burn amount and the mint amount is
+\begin{align}
+    \Delta x_{burn} - \alpha x_0 &= \frac{\alpha}{\alpha+1}x_0r\sigma \\
+    \Delta y_{burn} - \alpha y_0 &= - \frac{\alpha y_0 r \sigma}{1+\alpha+r\sigma}
+\end{align}
+
+For now, we omit the hedging costs faced by the JIT LP. The temporary position takes the other side of the victim's trade
+and therefore creates inventory exposure. In practice, the LP would ideally hedge that exposure on another venue, often a
+CEX.\footnote{Therefore, the profit equation must be seen as an upper bound.} With this convention, the LP's expected
+profit is bounded above by
+\begin{align}
+    \Pi_{\text{JIT}} &=   \underbrace{\frac{\alpha}{\alpha +1}\sigma x_0f}_{\text{fee earned}}{} + \underbrace{\frac{\alpha}{\alpha+1}x_0r\sigma}_{\text{LP change in token X}} - \underbrace{\frac{\alpha y_0 r \sigma}{1+\alpha+r\sigma}\frac{x_0}{y_0}}_{\text{LP change in token Y valued at }P_0} \\
+    &=\frac{\alpha}{\alpha +1} x_0 \sigma - \frac{\alpha r \sigma}{1+\alpha+r\sigma}x_0
+\end{align}
+Equivalently, the normalized JIT profit is
+\begin{equation}
+    \pi_{\text{JIT}}(\alpha,\sigma)
+    :=\frac{\Pi_{\text{JIT}}}{x_0}
+    =\frac{\alpha}{\alpha+1}\sigma
+    -\frac{\alpha r\sigma}{1+\alpha+r\sigma}
+    =\frac{\alpha\sigma\left((1+\alpha)f+r\sigma\right)}
+           {(1+\alpha)(1+\alpha+r\sigma)}.
+    \label{eq:jit_profit_normalized}
+\end{equation}
+The fee-only expression $\sigma f$ is recovered only in the limiting case
+$\alpha\to\infty$:
+\begin{equation}
+    \lim_{\alpha\to\infty}\pi_{\text{JIT}}(\alpha,\sigma)=\sigma f.
+    \label{eq:jit_fee_only_limit}
+\end{equation}
+Hence, unless the comparison is explicitly fee-only, the relevant JIT bribe
+ceiling must use \eqref{eq:jit_profit_normalized}.
+% \begin{equation}
+% \Pi_{\text{JIT}} = Lf  - G_{\text{JIT}} - m_{\text{JIT}}.
+% \end{equation}
+% Non‑negative profit therefore requires that the bribe the searcher is willing to pay to the block builder is such that
+% \begin{equation}
+% m_{\text{JIT}} \le Lf  -  G_{\text{JIT}}\label{eq:max_jit_bid}
+% \end{equation}
+% In what follows we assume that the JIT LP is able to collect fees on the entire victim's swap \footnote{In case of a partial harvest, just add a multiplicative factor $\lambda \in [0,1]$}. This means that
+% \begin{equation}
+% \boxed {m_{\text{JIT}} \le qf  -  G_{\text{JIT}}\label{eq:max_jit_bid}}
+% \end{equation}
+\subsection{Back-running arbitrage option}
+%---------------------------------------------------------------
+The simplest alternative to JIT is to arbitrage the price impact generated by the user transaction. A classic MEV
+back-runner can take a flash loan\footnote{We assume that the cost of the flash loan is zero.}, wait for the victim's
+swap to push the pool price away from the reference price, and then trade in the opposite direction to harvest the
+transient spread.
+
+In this case, the bundle contains two operations.
+
+\paragraph{Victim's swap}
+The victim swaps $q$ tokens $X$ in the pool (direction $X\to Y$), with $q=\sigma x_0$.
+After the victim leg the reserves become
+\begin{equation}
+    (x_0,y_0) \mapsto (x_1,y_1)=( x_0 + rq, y_0 - \Delta y_v)
+\end{equation}
+where
+\begin{equation}
+\Delta y_v
+  =y_0\,\frac{r\sigma}{1+r\sigma}.
+\end{equation}
+Let $P_0$ and $P_1$ be the initial and post-victim prices, measured in units of token $Y$ per token $X$. The price impact
+$I$ induced by this swap is
+
+\begin{equation}
+    I = \frac{P_1}{P_0} - 1 = \frac{1}{(1 + r\sigma)^2} - 1
+\label{victim_impact}
+\end{equation}
+\paragraph{ Back‑run arbitrage trade}
+The arbitrageur chooses a non-negative amount $\Delta y_{br}\geq 0$ to trade in the opposite direction (swap $Y\to X$)
+and maximize profit $\Pi_{br}$. The profit is the token-$X$ output of the arbitrage swap, $\Delta x_{br}$, minus the
+token-$X$ value of the token $Y$ paid into the pool. We assume that the off-chain or reference price remains equal to
+$P_0$ and that the arbitrageur can source token $Y$ at that price without additional slippage or trading fees. Evaluating
+everything in token X gives
+\begin{equation}
+    \Pi_{br} = \Delta x_{br} - \frac{\Delta y_{br}}{P_0}
+    \label{eq:arbitrage_profit}
+\end{equation}
+
+where $P_0$ is the initial price. The value of $\Delta x_{br}$ as a function of $\Delta y_{br}$ follows from the
+constant-product rule:
+
+\begin{equation}
+    (x_1 - \Delta x_{br}) (y_1 + r \Delta y_{br}) = x_1y_1 \implies \Delta x_{br} = \frac{x_1 r \Delta y_{br}}{y_1 + r\Delta y_{br}}
+\end{equation}
+Using \eqref{eq:arbitrage_profit}, we obtain
+
+\begin{equation}
+    \Pi_{br} = \frac{x_1 r \Delta y_{br}}{y_1 + r\Delta y_{br}} - \frac{\Delta y_{br}}{P_0}
+    \label{eq:arbitrage_profit1}
+\end{equation}
+
+Setting the derivative of $\Pi_{br}$ to zero and solving for $\Delta y_{br}$ gives the unconstrained maximizer. Imposing the feasibility constraint $\Delta y_{br}\geq0$, the optimal back-run size is
+
+\begin{equation}
+    \Delta y_{br}^*
+    =
+    \frac{y_0}{r}
+    \left[\sqrt{ r} - \frac{1}{1+r\sigma}\right]_+,
+    \qquad [z]_+ := \max\{z,0\}.
+\end{equation}
+It is strictly greater than zero when
+\begin{equation}
+    \sigma > \frac{1/\sqrt{r} -1}{r}  \simeq \frac{f}{2}
+\end{equation}
+Equivalently, this is the region in which $|I|>f$. At equality, the optimal trade size and the arbitrage profit are both
+zero.
+
+When $\sigma\geq(1/\sqrt{r}-1)/r$, the price after the optimal trade is
+\begin{equation}
+    P_2 = \frac{y_2}{x_2} = r P_0
+\end{equation}
+The arbitrageur trades until the final pool price equals the starting price after accounting for the fee. A positive fee
+therefore leaves an unreverted spread. With zero fees, the price is fully reverted and the reserves return to their
+initial state. When $\sigma<(1/\sqrt{r}-1)/r$, the optimal action is not to trade and the pool remains at the
+post-victim price.
+Substituting $\Delta y_{br}^\star$ into \eqref{eq:arbitrage_profit1}, with the non-negativity constraint imposed, gives
+the maximum achievable profit:
+\begin{equation}
+\Pi^*_{br}(\sigma) = x_0
+\frac{ \left[\sqrt{r}(1+r\sigma)-1\right]_+^2}{r(1+r\sigma)}
+\end{equation}
+%---------------------------------------------------------------
+% \paragraph{Backrunning arbitrage vs JIT}
+
+% We now reconsider the comparison between a back-running arbitrage and a JIT liquidity strategy, incorporating the optimal arbitrage strategy derived earlier.
+% \\
+
+% \noindent Including the gas cost $G_{\text{br}}$, the backrun strategy has a bribe ceiling:
+% \begin{equation}
+% m_{\text{br}}^{\max} = \Pi_{\text{br}}^{\star} - G_{\text{br}}.
+% \end{equation}
+% Instead, remember that JIT liquidity provider can offer up to
+% \begin{equation}
+% m_{\text{JIT}}^{\max} = qf - G_{\text{JIT}}.
+% \end{equation}
+% Let $\varphi = \frac{G_{\text{JIT}} - G_{\text{br}}}{q}$ denote the gas differential per victim token. Setting $m_{\text{br}}^{\max} = m_{\text{JIT}}^{\max}$ leads to:
+% \begin{equation}
+% \Pi_{\text{br}}^{\star} = q(f - \varphi).
+% \end{equation}
+% that is
+% \begin{equation}
+% \frac{ \bigl(\sqrt{r} (1+r\sigma) - 1\bigr)^2}{r(1+r\sigma)}\;=\sigma\bigl(f-\varphi\bigr).
+% \label{eq:equality_raw}
+% \end{equation}
+
+% Let  $u = 1 + r\sigma$ and $g=f - \phi$. From \eqref{eq:equality_raw} we get
+
+% \begin{equation}
+% (r-g)u^2  + (g - 2\sqrt{r}) u + 1 = 0
+% \end{equation}
+% whose positive root is
+% \begin{equation}
+%     u^* = \frac{2\sqrt{r} -g + \sqrt{(g-2\sqrt{r})^2} - 4(r-g)}{2(r-g)} \implies \sigma^* = \frac{u^*-1}{r}
+% \end{equation}
+
+% The builder will include the JIT bundle whenever its bribe ceiling
+% exceeds that of the optimal back-run, i.e.  
+% whenever the left‐hand side of \eqref{eq:equality_raw}
+% is \emph{smaller} than the right‐hand side.
+% This happens precisely for
+
+% \begin{equation}
+% \boxed{\;
+%      \sigma \;\ge\; \sigma^{\star}
+%    \qquad\Longleftrightarrow\qquad
+%      q \;\ge\; q^{\star}:= \sigma^{\star}\,x_{0}
+% \;}
+% \label{eq:size_frontier}
+% \end{equation}
+
+
+\subsection{Sandwich attack option}
+This subsection derives the profit ceiling for a classical self-funded sandwich. The calculation shows how the user's
+slippage tolerance limits the feasible front-run and how the required victim size depends on fees. The results are close
+to those in \cite{sea_of_coins} and \cite{heimbach}, but we make the variables used in the later comparison explicit.
+
+We analyse a “self-funded” sandwich on a constant-product AMM: the MEV
+searcher first swaps \(X\!\to\!Y\) (front-run) and immediately re-uses
+the received \(Y\) to swap back \(Y\!\to\!X\) (back-run). 
+
+%---------------------------------------------------------------------------
+The AMM pool starts with reserves $x_0,y_0$.
+\paragraph{Front-run swap (X$\to$Y).} After the front-run swap of size $s$, the reserves become $x_0 + r s,\,y_0-\Delta y_{fr}$, where
+
+\begin{equation}
+\Delta y_{\mathrm{fr}}
+  =y_0\,\frac{r\varepsilon}{1+r\varepsilon}.
+\end{equation}
+
+%---------------------------------------------------------------------------
+\paragraph{Victim swap(s) (X$\to$Y).} The searcher then lets the victim swap $q=\sigma x_0$. The new reserves become $x_0 + rs + rq, y_0 -\Delta y_{fr} -\Delta y_{v}$, where
+\begin{equation}
+    \Delta y_v = \frac{\left(\frac{y_0}{1+r\varepsilon}\right)r\sigma}{1 + r\varepsilon + r \sigma}
+\end{equation}
+If $\gamma$ is the slippage tolerance, the victim's swap succeeds if and only if $\Delta y_v$ is at least
+$(1-\gamma)$ times the amount the victim would have received without being front-run. Denote this baseline output by
+$\Delta y_{base}$:
+
+\begin{equation}
+    \Delta y_{base}
+  =y_0\,\frac{r\sigma}{1+r\sigma}.
+\end{equation}
+The success condition is therefore
+\begin{equation}
+    \Delta y_v \geq  (1-\gamma) \Delta y_{base}
+\end{equation}
+This condition gives a quadratic inequality for $\varepsilon$ whose lower root is negative. Hence
+
+\begin{equation}
+    0 \le \varepsilon \le
+\varepsilon_{\text{max}}(\sigma, \gamma, r) = \frac{1}{r} \left[ \frac{-r\sigma + \sqrt{r^2\sigma^2 + \frac{4(1 + r\sigma)}{1 - \gamma}}}{2} - 1 \right]
+\end{equation}
+with the edge cases $\gamma = 0 \implies \varepsilon_{max}=0$ and $\gamma=1 \implies \varepsilon_{max} \to \infty$.
+The optimal $\varepsilon$ must satisfy this constraint. Figure \ref{fig:eps_max} shows how the feasible front-run size
+changes with the victim's slippage tolerance for $r=0.997$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{figures_st_app/epsilon_max_sand.pdf}
+    \caption{Maximum normalized front-run size $\varepsilon_{\max}$ for a classical self-funded sandwich attack. Larger slippage tolerance $\gamma$ expands the feasible attacker size, while the plotted region below each curve is the feasible set for the corresponding $\gamma$.}
+    \label{fig:eps_max}
+\end{figure}
+
+%---------------------------------------------------------------------------
+\paragraph{Back-run swap (Y$\to$X).} Finally, $\Delta y_{\mathrm{fr}}$ is traded back from $Y$ to $X$. The amount of token $X$ that the searcher receives is
+
+\begin{equation}
+\Delta x_{\text{br}} = x_0\frac{r^2 \varepsilon (1 + r\varepsilon + r\sigma)^2}{(1 + r\varepsilon) + r^2 \varepsilon (1 + r\varepsilon + r\sigma)}.
+\end{equation}
+
+
+%---------------------------------------------------------------------------
+Before gas and bribe costs, the searcher's profit is the back-run output minus the front-run input:
+
+\begin{equation}
+\Pi_{\text{sand}}(\varepsilon, \sigma) = \Delta x_{\text{br}} - s = x_0 \left[\frac{r^2 \varepsilon(1 + r\varepsilon + r\sigma)^2}{(1 + r\varepsilon) + r^2 \varepsilon (1 + r\varepsilon + r\sigma)} - \varepsilon \right]
+,
+\label{eq:Pi_exact}
+\end{equation}
+
+\begin{equation}
+\pi_{\text{sand}}(\varepsilon, \sigma)
+:=
+\frac{\Pi_{\text{sand}}(\varepsilon,\sigma)}{x_0}
+=
+\frac{r^2 \varepsilon(1 + r\varepsilon + r\sigma)^2}{(1 + r\varepsilon) + r^2 \varepsilon (1 + r\varepsilon + r\sigma)} - \varepsilon
+\label{eq:pi_exact}
+\end{equation}
+
+For a fixed front-run size $\varepsilon>0$, we can obtain the value of $\sigma$ above which the sandwich becomes profitable:
+
+\begin{equation}
+    \pi_{\text{sand}}(\varepsilon, \sigma) >0
+    \quad \Longleftrightarrow \quad
+    \sigma>\sigma_{\min}(\varepsilon;r)
+    :=
+    \frac{1}{r}\left(
+    \frac{\varepsilon+\sqrt{\varepsilon^2 + \frac{4(1+r\varepsilon)}{r^2}}}{2}
+    -1-r\varepsilon
+    \right).
+\end{equation}
+For infinitesimal front-runs, this threshold converges to
+\begin{equation}
+    \lim_{\varepsilon\to0^+}\sigma_{\min}(\varepsilon;r)
+    =
+    \frac{1-r}{r^2}
+    =
+    \frac{f}{r^2}
+    \approx f.
+\end{equation}
+%---------------------------------------------------------------------------
+The optimal front-run size solves
+\begin{align}
+    \text{maximize } & \  \pi_{\text{sand}}(\varepsilon, \sigma) \nonumber\\ 
+    \text{subject to } & 0 \leq \varepsilon \leq \varepsilon_{\text{max}}(\sigma, \gamma, r)
+\end{align}
+The first-order condition leads to a quartic equation whose solution can be found numerically. Since $\varepsilon=0$ is feasible and gives zero profit, the optimized sandwich profit is never negative.
+
+Let $\varepsilon_+$ denote the positive unconstrained local maximizer, when it exists. The constrained optimum is
+\begin{equation}
+    \varepsilon^*
+    \in
+    \arg\max_{0 \leq \varepsilon \leq \varepsilon_{\text{max}}(\sigma,\gamma,r)}
+    \pi_{\text{sand}}(\varepsilon,\sigma).
+\end{equation}
+Equivalently, define $\hat{\varepsilon}:=\min\{\varepsilon_+,\varepsilon_{\text{max}}(\sigma,\gamma,r)\}$. When $\varepsilon_+$ exists and $\pi_{\text{sand}}(\hat{\varepsilon},\sigma)>0$,
+\begin{equation}
+    \varepsilon^*
+    =
+    \hat{\varepsilon};
+\end{equation}
+otherwise, the searcher chooses not to sandwich and $\varepsilon^*=0$.
+If we substitute this value in the profit expression, we get
+\begin{equation}
+    \pi_{\text{sand}}^*(\sigma)
+    :=
+    \pi_{\text{sand}}(\varepsilon^*,\sigma)
+    =
+    \frac{r^2 \varepsilon^* (1 + r\varepsilon^* + r\sigma)^2}{(1 + r\varepsilon^*) + r^2 \varepsilon^* (1 + r\varepsilon^* + r\sigma)} - \varepsilon^*.
+\end{equation}
+
+%---------------------------------------------------------------------------
+%  3.3  Sandwich attack option — size-based dominance
+%---------------------------------------------------------------------------
+
+Define the gas spread and the gas spread per unit of reserve:
+\begin{equation}
+\delta' := G_{\text{JIT}}-G_{\text{sand}},\qquad
+\phi'   := \frac{\delta'}{x_{0}}\quad
+\end{equation}
+To compare the optimized sandwich with the JIT strategy derived above, keep the
+JIT liquidity choice explicit. Let $\alpha_{\max}$ denote the searcher's
+capital or position-size constraint and define
+\begin{equation}
+    \pi_{\text{JIT}}^\star(\sigma;\alpha_{\max})
+    :=
+    \max_{0\leq \alpha \leq \alpha_{\max}}
+    \pi_{\text{JIT}}(\alpha,\sigma).
+    \label{eq:jit_profit_star}
+\end{equation}
+If $\alpha$ is fixed exogenously, replace
+$\pi_{\text{JIT}}^\star(\sigma;\alpha_{\max})$ with
+$\pi_{\text{JIT}}(\alpha,\sigma)$ in what follows. The two bribe ceilings are
+
+\[
+\begin{aligned}
+m_{\max}^{\text{JIT}} 
+   &= x_0\pi_{\text{JIT}}^\star(\sigma;\alpha_{\max}) - G_{\text{JIT}}, \\
+m_{\max}^{\text{sand}} 
+   &= x_0 \pi_{\text{sand}}^*(\sigma) - G_{\text{sand}}.
+\end{aligned}
+\]
+and therefore
+\[
+m_{\max}^{\text{JIT}} \ge m_{\max}^{\text{sand}}
+\quad\Longleftrightarrow\quad
+\pi_{\text{JIT}}^\star(\sigma;\alpha_{\max}) - \pi_{\text{sand}}^*(\sigma) - \phi' \ge 0,
+\qquad
+\phi'=\frac{G_{\text{JIT}}-G_{\text{sand}}}{x_0}.
+\]
+
+The builder includes the JIT bundle when its bribe ceiling exceeds the sandwich ceiling:
+
+\begin{align}
+x_{0}\,\bigl(\pi_{\text{JIT}}^\star(\sigma;\alpha_{\max}) - \phi'\bigr)
+   &\ge
+x_{0}\,\pi_{\text{sand}}^*(\sigma) \nonumber\\
+\Longleftrightarrow\quad
+F_{\text{JIT,sand}}(\sigma;\alpha_{\max})
+&:=
+\pi_{\text{JIT}}^\star(\sigma;\alpha_{\max}) - \phi'
+- \pi_{\text{sand}}^*(\sigma)\ge 0.
+\end{align}
+
+Thus the dominance region is
+\begin{equation}
+\boxed{%
+   \mathcal{D}_{\text{JIT}\geq\text{sand}}
+   =
+   \left\{\sigma\geq 0:
+   F_{\text{JIT,sand}}(\sigma;\alpha_{\max})\geq 0
+   \right\}.
+}
+\end{equation}
+The set above is the complete dominance rule. A scalar switching point is only
+well defined after inspecting the sign pattern of
+$F_{\text{JIT,sand}}$. Let the numerical crossing set be
+\begin{equation}
+    \mathcal{Z}_{\text{JIT,sand}}
+    :=
+    \left\{\sigma\geq0:
+    F_{\text{JIT,sand}}(\sigma;\alpha_{\max})=0
+    \right\}.
+\end{equation}
+If there is one crossing and $F_{\text{JIT,sand}}$ changes from negative to
+positive, JIT dominates above that crossing. If the sign change is from positive
+to negative, JIT dominates below it. With multiple crossings, the dominance
+region is the union of the intervals where
+$F_{\text{JIT,sand}}(\sigma;\alpha_{\max})\geq0$; in the numerical comparisons
+below we use this sign rule directly rather than imposing a fixed direction.
+
+Figure \ref{fig:frontrun_size_vs_profit} shows the relationship between the front-run size $\varepsilon$ and the sandwich
+profit $\pi(\varepsilon)$ over the displayed range. For the selected values of $\sigma$, profit is still increasing on
+this interval, so the figure should be read as a sensitivity plot rather than as evidence that the global unconstrained
+maximum is visible. In practice, the user's slippage tolerance restricts the feasible interval for $\varepsilon$, and the
+constrained optimum is determined jointly by the shape of $\pi_{\mathrm{sand}}(\varepsilon,\sigma)$ and the cap
+$\varepsilon_{\max}(\sigma,\gamma,r)$.
+
+\subsection{Mixed (Sandwich + JIT) attack}
+\label{subsec:mixed-sandwich-jit}
+
+We analyze a bundle that combines a self-funded sandwich with JIT liquidity provision. The sequence consists of a
+front-run swap, a front-run mint, a set of victim swaps, a back-run burn, and a back-run swap. The goal is to profit both
+from the sandwich's price impact and from JIT fee capture. Because the JIT position deepens the book during the victim
+leg, the victim's min-out constraint is easier to satisfy, which allows a larger feasible front-run size~$\varepsilon$.
+To the best of our knowledge, no existing study explicitly models this strategy, although on-chain data show that this
+pattern occurs \cite{gatta_di_nosse}.
+
+\paragraph{Front-run swap (X$\to$Y).}
+The attacker swaps $s=\varepsilon x_0$ (user input), so the effective input is $r s$. With constant product and fee on input,
+\begin{equation}
+  \Delta y_{\mathrm{fr}} \;=\; y_0\,\frac{r\varepsilon}{1+r\varepsilon},
+  \qquad
+  (x_0,y_0)\mapsto (x_1,y_1)=\bigl(x_0(1+r\varepsilon),\, y_0/(1+r\varepsilon)\bigr).
+  \label{eq:mix_dyfr}
+\end{equation}
+
+\paragraph{Front-run JIT mint.}
+To avoid changing price, it is convenient to parametrize the added reserves with respect to the current ones. If $\alpha$ of the \emph{post-FR} reserves is added, the state scales as
+\begin{equation}
+  (x_1,y_1) \;\mapsto\; (x_2,y_2) \;=\; \bigl(x_1(1+\alpha),\, y_1(1+\alpha)\bigr)
+  \;=\; \Bigl(x_0(1+r\varepsilon)(1+\alpha),\, \frac{y_0(1+\alpha)}{1+r\varepsilon}\Bigr).
+  \label{eq:mix_mint}
+\end{equation}
+Therefore the attacker owns a fraction $\frac{\alpha}{\alpha + 1}$ of the active range.
+
+\paragraph{Victim swap(s) (X$\to$Y).}
+The victim size is $q=\sigma x_0$, so the effective input is $rq$. From \eqref{eq:mix_mint}, the victim's Y output is
+\begin{equation}
+  \Delta y_v
+  \;=\; \left(\frac{y_0}{1+r\varepsilon}\right)\!\cdot
+         \frac{(1+\alpha)\,r\sigma}{(1+r\varepsilon)(1+\alpha)+r\sigma},
+  \label{eq:mix_dyv}
+\end{equation}
+and the state becomes (still with JIT present)
+\begin{equation}
+  (x_3,y_3) \;=\;
+  \Bigl(x_0\bigl((1+r\varepsilon)(1+\alpha)+r\sigma\bigr),\;
+        \frac{y_0(1+\alpha)^2}{(1+r\varepsilon)(1+\alpha)+r\sigma}\Bigr).
+  \label{eq:mix_state_with_jit_after_victim}
+\end{equation}
+Slippage feasibility is the same as in the classical sandwich case, but the added liquidity allows a larger
+$\varepsilon_{\text{max}}$ (see Figure \ref{fig:eps_max_jit_sand}):
+\begin{equation}
+  \Delta y_v \;\ge\; (1-\gamma)\,\Delta y_{\mathrm{base}},
+  \quad \Delta y_{\mathrm{base}}=y_0\,\frac{r\sigma}{1+r\sigma},
+  \quad\Longrightarrow\quad
+  \varepsilon \le \varepsilon_{\max}(\sigma,\gamma,r, \alpha).
+  \label{eq:mix_eps_cap}
+\end{equation}
+where
+
+\begin{equation}
+    \varepsilon_{\max}(\sigma,\gamma,r, \alpha) = \frac{1}{r}\left[\frac{-r\sigma + \sqrt{(r\sigma)^2+ \frac{4(1+\alpha)^2(1+r\sigma)}{1-\gamma}}}{2(1+\alpha)}-1 \right]
+\end{equation}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{figures_st_app/epsilon_max_jit_sand.pdf}
+    \caption{Maximum normalized front-run size $\varepsilon_{\max}$ for the mixed JIT+sandwich bundle. The curves use $r=0.997$ and $\alpha=1$, so the attacker owns one half of the active tick range during the victim swap. Relative to Figure~\ref{fig:eps_max}, temporary JIT liquidity expands the feasible sandwich leg.}
+    \label{fig:eps_max_jit_sand}
+\end{figure}
+
+\paragraph{Back-run burn (JIT).}
+Immediately after the victim, the JIT LP is burned. Since the position was proportional, burning removes a fraction $\alpha/(1+\alpha)$ of both reserves, so the base-pool state is
+\begin{equation}
+  (x_4,y_4) \;=\; \frac{1}{1+\alpha}\,(x_3,y_3)
+ \;=\; \Bigl(x_0\bigl((1+r\varepsilon)+\frac{r\sigma}{1+\alpha}\bigr),\;
+             \frac{y_0(1+\alpha)}{(1+r\varepsilon)(1+\alpha)+r\sigma}\Bigr).
+  \label{eq:mix_state_after_burn}
+\end{equation}
+After the burn, the attacker receives
+\begin{equation}
+    \Delta x_{\mathrm{burn}}
+    = \frac{\alpha}{1+\alpha}\,x_3
+    = \alpha x_0(1+r\varepsilon) + \frac{\alpha}{1+\alpha}\,r\sigma x_0.
+\end{equation}
+$\alpha x_0(1+r\varepsilon) + \frac{\alpha}{1+\alpha}r \sigma x_0$ units of token $X$ and
+$\frac{\alpha y_0}{1+r\varepsilon} - \frac{\alpha}{1+\alpha}\Delta y_v$ units of token $Y$.
+
+\paragraph{Back-run swap (Y$\to$X).}
+The attacker now swaps in the direction opposite to the victim swaps.
+
+\begin{equation}
+    x_4 y_4 = \bigl( x_4 - \Delta x_{br}\bigr)\bigl(y_4 + r\Delta y_{br}\bigr)
+\end{equation}
+
+Let $\theta = \frac{\Delta y_{br}}{y_0}$. Then $\Delta x_{br}$ can be written relative to $x_0$ as
+
+\begin{equation}
+\Delta x_{br} = x_0 \left\{\frac{\left[(1+r\varepsilon)(1+\alpha) + r\sigma\right]^2r\theta}{(1+\alpha)\left[(1+\alpha) + \left((1+\alpha)(1+r\varepsilon)+r\sigma\right)r\theta\right]} \right\}
+\end{equation}
+
+\paragraph{Profit.}
+There are two possible conventions for $\theta y_0$: (i) keep the self-funded
+framework used for the classical sandwich attack, or (ii) treat the back-run
+amount as a new free parameter. We do not study the second option here because
+the detected mixed bundles almost always match the self-funded option,
+as shown in Figure \ref{fig:obs_vs_pred_backrun}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{figures_st_app/obs_vs_pred_backrun_by_direction.pdf}
+    \caption{Observed back-run amount in detected JIT-sandwich bundles against the amount implied by the self-funded residual condition, split by the victim swap direction. The left panel reports USDC$\to$WETH victim swaps with both axes measured in WETH; the right panel reports WETH$\to$USDC victim swaps with both axes measured in millions of USDC. The diagonal line represents exact agreement. The close alignment supports using the self-funded residual $\theta_{\mathrm{self}}$ in \eqref{eq:theta_self_mixed}.}
+    \label{fig:obs_vs_pred_backrun}
+\end{figure}
+
+Differently from the self-funded sandwich attack, in this case the back-run
+amount is not equal to the front-run output because the LP position has already
+absorbed part of the attacker's exposure. During the victim swap, the attacker
+takes the opposite side of a fraction $\alpha/(1+\alpha)$ of the trade through
+the JIT position. Therefore, under the self-funded convention, the attacker
+back-runs only the residual Y amount
+\begin{equation}
+    \Delta y_{\mathrm{br}}^{\mathrm{self}}
+    =
+    \Delta y_{\mathrm{fr}}
+    -\frac{\alpha}{1+\alpha}\Delta y_v
+    =
+    y_0\,\theta_{\mathrm{self}},
+\end{equation}
+where
+\begin{equation}
+    \theta_{\mathrm{self}}
+    =
+    \frac{r}{1+r\varepsilon}
+    \left[
+    \varepsilon
+    -
+    \frac{\alpha \sigma}{(1+r\varepsilon)(1+\alpha)+r\sigma}
+    \right].
+    \label{eq:theta_self_mixed}
+\end{equation}
+The JIT inventory change in token Y is therefore already incorporated in
+$\theta_{\mathrm{self}}$; adding a separate Y-inventory mark-to-market term
+would double count it.
+
+When $\theta_{\mathrm{self}}>0$, substituting
+$\theta=\theta_{\mathrm{self}}$ into the back-run output above gives the
+self-funded mixed profit. The token-X cash flow is
+
+\begin{equation}
+    \Pi_{\mathrm{sand+jit}}(\varepsilon, \alpha, \sigma)
+    = \Delta x_{\mathrm{br}}(\theta_{\mathrm{self}}) - \varepsilon x_0 + \frac{\alpha}{1+\alpha}\,\sigma x_0
+\end{equation}
+because the LP principal change in token X and the fee revenue combine to
+$\frac{\alpha}{1+\alpha}r\sigma x_0+\frac{\alpha}{1+\alpha}f\sigma x_0
+=\frac{\alpha}{1+\alpha}\sigma x_0$. Thus the normalized profit is
+
+\begin{equation}
+\pi_{\text{sand+jit}}(\varepsilon, \alpha, \sigma)
+=
+\frac{\left[(1 + r\varepsilon)(1 + \alpha) + r\sigma \right]^2r\theta_{\mathrm{self}}}
+{(1 + \alpha)\left[(1 + \alpha) + ((1 + \alpha)(1 + r\varepsilon) + r\sigma) r\theta_{\mathrm{self}}\right]}
+- \varepsilon
++ \frac{\alpha\sigma}{\alpha + 1}.
+\label{eq:mixed_profit_self_funded}
+\end{equation}
+
+When $\theta_{\mathrm{self}}\leq0$, the residual token-Y amount available for
+the back-run is non-positive. In that region the self-funded mixed bundle is not
+well defined as a $Y\to X$ back-run, so a rational searcher falls back to pure
+JIT rather than executing a negative back-run.
+
+The mixed part of the maximization problem is
+
+\begin{align}
+\pi_{\text{mixed}}^\star(\sigma)
+:=
+\max_{\varepsilon,\alpha} \quad
+& \pi_{\text{sand+jit}}(\varepsilon,\alpha,\sigma) \nonumber\\
+\text{subject to} \quad
+& 0 \leq \varepsilon \leq \varepsilon_{\max}(\sigma,\gamma,r,\alpha), \nonumber\\
+& 0 \leq \alpha \leq \alpha_{\max}, \nonumber\\
+& \theta_{\mathrm{self}}(\varepsilon,\alpha,\sigma)>0.
+\label{eq:mixed_optimization}
+\end{align}
+If this feasible set is empty, we set
+$\pi_{\text{mixed}}^\star(\sigma)=-\infty$. The rational bundle value is then
+the larger of pure JIT and the valid mixed strategy:
+\begin{equation}
+\pi_{\text{bundle}}^\star(\sigma)
+=
+\max\left\{
+\max_{0\leq\alpha\leq\alpha_{\max}}\pi_{\text{JIT}}(\alpha,\sigma),
+\;
+\pi_{\text{mixed}}^\star(\sigma)
+\right\}.
+\label{eq:mixed_with_jit_fallback}
+\end{equation}
+
+The results are obtained by numerically searching over
+$\varepsilon^* \in [\varepsilon_{min}, \varepsilon_{\max}(\sigma,\gamma,r,\alpha)]$ and
+$\alpha \in [0, \alpha_{\max}]$, with $\varepsilon_{min}=10^{-9}$ and $\alpha_{\max} = 1$. In the numerical grids
+reported here, the optimum is frequently attained at $\alpha_{\max}$, but this is not a general analytic property of
+\eqref{eq:jit_profit_normalized} or of the mixed objective. For sufficiently large $\sigma$, the fixed-JIT component can
+have an interior optimum in $\alpha$. Figure \ref{fig:regime_transition} shows $\varepsilon^*$ and $\alpha^*$ as
+functions of the normalized victim input size $\sigma$ for $f=0.01\%, 0.05\%, 0.3\%$. Except for the $0.01\%$ fee tier,
+the numerical solution displays a quite sharp transition between two regimes:
+
+\begin{enumerate}
+\item Pure JIT, where the bundle value is given by the JIT term in \eqref{eq:mixed_with_jit_fallback}
+    \item A combination of JIT and sandwiching, where $\theta_{\mathrm{self}}>0$
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{figures_st_app/regime_transition_subplots.pdf}
+    \caption{Numerical regime transition for the mixed JIT+sandwich optimization. The green curve reports the optimal front-run size $\varepsilon^*$ and the red curve reports $\alpha^*/\alpha_{\max}$ for fee tiers $f\in\{0.01\%,0.05\%,0.3\%\}$, with $\gamma=1\%$ and $\alpha_{\max}=1$.}
+    \label{fig:regime_transition}
+\end{figure}
+
+Figure \ref{fig:profits_comparison} shows the four model-implied profit ceilings for the strategies discussed so far and for different fee tiers. The classical sandwich ceiling can fall below the back-run arbitrage ceiling for larger values of $\sigma$ because the sandwich is modeled as self-funded and constrained by the victim's slippage tolerance. By contrast, the idealized back-run arbitrage chooses its trade size directly as a function of the victim-induced price displacement. Combining a classical sandwich with JIT liquidity can relax the slippage constraint and redirect part of the victim fee flow to the searcher; in the plotted calibration this makes the mixed strategy most valuable for $f=0.3\%$, while for lower fee tiers the classical and mixed ceilings are closer. The transition between pure JIT and the mixed strategy is obtained numerically from the chosen slippage tolerance, fee tier, and $\alpha_{\max}$; it is not imposed by the fee-only benchmark $\sigma f$.
+
+
+\begin{figure}[H]
+    \centering
+     \includegraphics[width=0.9\linewidth]{figures_st_app/profits_comparison.pdf}
+    \caption{Model-implied gas-free profit ceilings for the MEV strategies under fee tiers $f\in\{0.01\%,0.05\%,0.3\%\}$ and slippage tolerance $\gamma=1\%$. The vertical gray dashed line corresponds to the minimum value of $\sigma$ that makes ideal back-running viable, while the red dashed line highlights the pool fee rate.}
+    \label{fig:profits_comparison}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{figures_st_app/sandwich_profit_vs_epsilon.pdf}
+    \caption{Classical sandwich profit $\pi_{\mathrm{sand}}(\varepsilon,\sigma)$ as a function of the normalized front-run size $\varepsilon$ for selected victim sizes $\sigma$ and $r=0.997$, over the displayed range of $\varepsilon$. Feasible front-run sizes are capped separately by the slippage constraint in Figure~\ref{fig:eps_max}.}
+    \label{fig:frontrun_size_vs_profit}
+\end{figure}
+
+\section{Empirical profits}
+\label{sec:empirical-profits}
+We collect the MEV patterns discussed above for the USDC--WETH 0.05\% pool in 2023. The goal is to test the
+single-tick formulas at the event level using the observed parameters of each detected bundle. This is stricter than
+overlaying realized points on common-calibration ceiling curves: each row uses its own $\sigma$, $\varepsilon$, $\alpha$,
+fee tier, and strategy classification where available. Decoded calldata slippage is then joined as an additional
+event-level parameter. Since this last field is only available for a subset of victim transactions, the empirical
+section separates the full-sample observed-parameter comparison from the smaller complete-parameter comparison that also
+conditions on event-level slippage tolerance.
+
+The heuristic used to collect reverse back-run arbitrages is inherently noisy. A swap that moves the price by more than
+the fee tier is not necessarily followed by a true arbitrage swap; a subsequent swap in the opposite direction can be
+coincidental. To reduce false positives, we keep only swaps that move the price back within $1\%$ of the target $rP_0$.
+
+Profits are evaluated directly from on-chain cash flows as the difference between what the searcher paid and what was
+obtained from the detected strategy, valued in the same numeraire used for normalization. The theory enters the empirical
+pipeline only through the diagnostic quantities and through the reverse-back-run filtering rule described above.
+
+Gas costs, bribes, hedging costs, and external-venue execution costs are not included in these realized profit measures. The points should therefore be interpreted as gross before-gas observations.
+
+The empirical patterns are qualitatively consistent with the direction predicted by the theoretical formulas, but the
+detections remain noisy in specific places. In particular:
+\begin{itemize}
+    \item Several detected classical sandwich observations have negative gross profit; most of these occur below the fixed-size profitability threshold $\sigma_{\min}$.
+    \item Many reverse back-run candidates have near-zero observed profit, consistent with the noisy nature of the detection heuristic and with non-optimal trade sizing.
+\end{itemize}
+
+\subsection{Event-level diagnostics}
+
+The diagnostics below isolate six empirical questions:
+\begin{itemize}
+    \item whether the observed liquidity multiple is compatible with the
+    calibration $\alpha_{\max}=1$,
+    \item whether the formulas explain realized gross profits once observed bundle parameters are
+    used,
+    \item how the comparison changes in the complete-parameter subsample with decoded slippage,
+    \item how much of the gross profit survives gas costs,
+    \item whether tick crossing is associated with residuals, and
+    \item how much calldata-slippage coverage is available in the detected sample.
+\end{itemize}
+
+Figure~\ref{fig:section3_ext_alpha_distribution} shows that the benchmark $\alpha_{\max}=1$ used in the theoretical
+curves is conservative relative to observed JIT liquidity. The median observed $\alpha$ is about $2.8$ for JIT-sandwich
+bundles and about $34.1$ for pure JIT bundles; the corresponding 90th percentiles are about $5.8$ and $70.2$. This does
+not mean that searchers can always deploy such liquidity profitably in the model, because the single-tick approximation
+and the self-funded mixed-bundle condition still matter. It does mean that the plotted $\alpha_{\max}=1$ curves should be
+read as low-capital benchmark ceilings rather than as empirical upper bounds on searcher liquidity.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_alpha_distribution.pdf}
+    \caption{Observed liquidity multiple $\alpha=\text{share}/(1-\text{share})$ for pure JIT and JIT-sandwich events. The dashed vertical line marks $\alpha=1$, the calibration used in the benchmark theoretical curves. The mass to the right of this line shows that $\alpha_{\max}=1$ is conservative for the detected JIT sample.}
+    \label{fig:section3_ext_alpha_distribution}
+\end{figure}
+
+Figure~\ref{fig:section3_ext_theory_vs_realized} evaluates the gross single-tick formulas event by event in the full
+sample, using the observed $\sigma$, $\varepsilon$, $\alpha$, fee tier, and realized strategy classification where
+available. This first comparison is an observed-parameter benchmark: it does not require decoded calldata slippage for
+every victim transaction. The relationship is strong for pure JIT and JIT-sandwich observations and remains clearly
+positive for classical sandwich observations. The event-level correlations between theoretical and realized normalized
+gross profits are approximately $0.947$, $0.975$, and $0.757$, respectively, with sign agreement above $95\%$ for the
+sandwich-related samples and equal to $100\%$ for pure JIT. This supports the interpretation that the formulas capture
+the main cross-sectional economics once event-specific bundle parameters are inserted. Reverse back-run candidates are
+the exception: their correlation is weak, at about $0.223$, and sign agreement is only about $7\%$. This is consistent
+with the noisier reverse-back-run detection rule, where a post-victim opposite-direction swap need not be a deliberately
+optimized arbitrage.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_theory_vs_realized.pdf}
+    \caption{Event-level realized gross profit against the corresponding single-tick theoretical prediction. Profits are normalized by $x_0$ and remain before gas and bribes. The diagonal line denotes exact agreement. The comparison uses observed event parameters rather than common plotting parameters.}
+    \label{fig:section3_ext_theory_vs_realized}
+\end{figure}
+
+Figure~\ref{fig:section3_ext_complete_parameter_comparison} repeats the comparison on the subset for which every victim
+transaction in the detected event has finite decoded calldata slippage. This complete-parameter subset contains 1{,}168
+classical sandwiches, 7 JIT-sandwiches, 6{,}009 pure JIT events, and 89{,}407 reverse-backrun candidates. The left panel
+keeps the observed-parameter prediction used in Figure~\ref{fig:section3_ext_theory_vs_realized}; the right panel
+replaces the sandwich-family benchmark with the decoded-slippage-aware ceiling, using the event-specific
+$\gamma_{\min}$ and, for JIT-sandwiches, the observed $\alpha$. This makes the complete subset a useful robustness
+check, but it also reveals why decoded slippage must be interpreted as a constraint rather than as a point forecast. For
+classical sandwiches with finite effective caps, the $\gamma$-aware ceiling has correlation about $0.918$ with realized
+gross profit, compared with about $0.627$ for the fixed observed-front-run comparison on the same covered rows. If the
+30 covered classical rows with $\gamma_{\min}=1$ are retained, however, the ceiling becomes effectively unconstrained and
+the Pearson correlation falls to about $0.234$ because a few very large ceilings stretch the scale while realized
+profits remain much smaller. Pure JIT is essentially unchanged because its formula does not depend on a front-run
+slippage cap, while the JIT-sandwich subsample is too small to support a population claim. This figure should therefore
+be read as a sharper robustness check on the covered events and as a diagnostic for the few unbounded-slippage cases,
+not as a replacement for the full-sample diagnostic.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_complete_parameter_comparison.pdf}
+    \caption{Complete-parameter profit comparison. The left panel restricts the observed-parameter theory-versus-realized comparison to events with finite decoded slippage for all victim transactions. The right panel uses a decoded-slippage-aware theoretical ceiling: classical sandwiches are optimized under the event-specific $\gamma_{\min}$, JIT-sandwiches use the event-specific $\gamma_{\min}$ and observed $\alpha$, and pure JIT and reverse back-runs are unchanged because the model has no front-run slippage cap for those strategies. Rows with $\gamma_{\min}=1$ have an effectively unbounded sandwich cap and therefore stretch the right-panel scale.}
+    \label{fig:section3_ext_complete_parameter_comparison}
+\end{figure}
+
+The residual plot in Figure~\ref{fig:section3_ext_residuals_by_sigma} gives the same full-sample observed-parameter
+comparison as Figure~\ref{fig:section3_ext_theory_vs_realized}, but as a function of victim size. Most residuals are close to zero
+relative to the scale of the normalized profits. The largest deviations occur in the classical sandwich and
+JIT-sandwich samples, exactly where the model is most sensitive to the precise front-run size, the residual
+self-funded back-run condition, the user's effective slippage constraint, and tick traversal. The residuals therefore
+do not overturn the ceiling interpretation; they identify the observations for which tick-aware replay and calldata
+constraints are most relevant.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_residuals_by_sigma.pdf}
+    \caption{Event-level residuals, defined as realized gross profit minus theoretical gross profit, against normalized victim size $\sigma$. The horizontal line marks zero residual. The x-axis is logarithmic because victim sizes span several orders of magnitude.}
+    \label{fig:section3_ext_residuals_by_sigma}
+\end{figure}
+
+Figure~\ref{fig:section3_ext_gas_net_profit} separates the gas question from the gross AMM-profit question. Gas data
+are complete for all events in the controlled transaction set. Median gas-only net profitability remains positive for
+classical sandwiches, JIT-sandwiches, and pure JIT events, but the gas cost is economically important: the median
+JIT-sandwich gross profit is about $2.11\times10^{-7}$ per $x_0$, while the median gas cost is about
+$2.81\times10^{-7}$ per $x_0$. Component medians are not additive row by row, and the resulting JIT-sandwich median
+net profit remains small at about $1.14\times10^{-8}$ per $x_0$. Pure JIT has lower gross profit but also lower gas
+cost in this sample, with about $93.1\%$ of events remaining net positive. Reverse back-run candidates are not net
+positive under this gas-only accounting, again consistent with their noisy heuristic status. Bribes are intentionally
+excluded from this figure.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_gas_net_profit.pdf}
+    \caption{Gas-only net profit diagnostics. The left panel compares gross before-gas profit with net profit after subtracting observed gas costs. The right panel reports median gross profit, median gas cost, and median gas-only net profit by strategy. Bribes, hedging costs, and off-chain payments are not included.}
+    \label{fig:section3_ext_gas_net_profit}
+\end{figure}
+
+Figure~\ref{fig:section3_ext_tick_crossing_diagnostics} explains why the single-tick assumption is a useful benchmark
+but not a literal execution model for every detected bundle. Pure JIT observations are mostly single-tick in this
+diagnostic, whereas reverse back-run observations are more evenly split, with only a slight majority remaining
+single-tick. By contrast, about $90.0\%$ of classical sandwiches and about $99.8\%$ of detected JIT-sandwich events
+are classified as relevant multi-tick bundles. The residual boxplot is consistent with this distinction: larger
+residuals are concentrated in multi-tick observations, especially for classical sandwiches. This supports the paper's
+modeling choice as a tractable first-order approximation, while also identifying tick-aware replay as the right
+robustness check for the largest residual events.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_tick_crossing_diagnostics.pdf}
+    \caption{Tick-crossing diagnostics. The left panel reports the share of detected events in each tick-crossing class by strategy. The right panel reports absolute event-level residuals from Figure~\ref{fig:section3_ext_residuals_by_sigma} by tick-crossing class. Larger residuals in relevant multi-tick events indicate where the single-tick approximation is most likely to bind.}
+    \label{fig:section3_ext_tick_crossing_diagnostics}
+\end{figure}
+
+Finally, Figure~\ref{fig:section3_ext_slippage_coverage} reports the calldata-slippage coverage that determines how far
+Figure~\ref{fig:section3_ext_complete_parameter_comparison} can be generalized. Coverage is no longer zero after the
+completed decoding run, but it remains uneven across strategy classes. Finite slippage is available for all victim
+transactions in about $43.3\%$ of classical sandwich events, $31.4\%$ of pure JIT events, $29.5\%$ of reverse-backrun
+candidates, and only $1.3\%$ of JIT-sandwich events. The transaction-level coverage rates are similar for strategies
+with one victim transaction per event, but the multi-victim sandwich samples lose additional events when every victim
+transaction must have a finite decoded tolerance. The correct interpretation is therefore conditional: event-level
+$\gamma$ can be used for a covered robustness subsample, but the full population comparison still requires the
+observed-parameter benchmark in Figure~\ref{fig:section3_ext_theory_vs_realized}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_slippage_coverage.pdf}
+    \caption{Slippage calldata coverage diagnostic. The left panel reports event-level finite-slippage coverage by strategy, distinguishing events with at least one finite victim tolerance from events for which every victim transaction has a finite tolerance. The right panel reports unique victim-transaction counts, decoded counts, and finite-slippage counts. The low JIT-sandwich coverage motivates treating decoded-slippage results as a subsample robustness check.}
+    \label{fig:section3_ext_slippage_coverage}
+\end{figure}
+
+\section{Conclusion}
+
+This paper has derived a single-tick framework for comparing the gross profitability of several MEV strategies in
+Uniswap v3. The central output is not a literal prediction of realized searcher revenue in every bundle, but a set of
+profit ceilings under transparent execution assumptions. After gas costs, inclusion payments, hedging costs, and other
+external costs are subtracted, these ceilings give upper bounds on the bribes that a searcher can rationally pay while
+remaining profitable.
+
+The formulas make explicit how the main primitives shape the available surplus. The fee tier affects both the fees
+captured by temporary liquidity and the trading costs paid by active searcher legs. The victim swap size determines the
+price displacement and fee flow generated by the event. The user's slippage tolerance caps the feasible front-run in a
+classical sandwich, while temporary JIT liquidity can reduce price impact and redirect part of the victim fee flow to the
+searcher. These forces explain why back-running, pure JIT liquidity provision, classical sandwiching, and mixed
+JIT+sandwich bundles need not be ranked uniformly across pool states.
+
+The mixed strategy illustrates the main tradeoff. Adding JIT liquidity can relax the victim's slippage constraint and
+increase fee capture, but it also changes the post-victim reserves and can leave too little residual token inventory for
+a self-funded back-run. The optimal bundle therefore depends jointly on the fee tier, normalized swap size, slippage
+tolerance, and the feasible liquidity multiple. In the numerical examples, the mixed strategy can dominate pure JIT or a
+classical sandwich in some regions, but this dominance is a regime-dependent implication of the model rather than a
+general theorem.
+
+The empirical diagnostics support this ceiling interpretation. When the formulas are evaluated event by event with
+observed bundle parameters, they align closely with realized gross profits for pure JIT and JIT-sandwich observations
+and remain directionally informative for classical sandwiches, while reverse back-run candidates remain noisier. The
+complete-parameter subsample adds decoded event-level slippage to this comparison. It is informative for classical
+sandwiches with finite effective slippage caps and for pure JIT, but a few $\gamma=1$ rows create very large theoretical
+ceilings and the covered JIT-sandwich sample remains too small for population claims. Gas costs materially reduce the
+surplus available for bribes, and the observed JIT liquidity multiples show that the benchmark $\alpha_{\max}=1$ should
+be read as a conservative calibration rather than an empirical upper bound. The diagnostics therefore suggest that the
+model captures the leading cross-sectional economics where its assumptions are close to the detected execution path.
+
+Several limitations remain important. The model abstracts from full gas bidding, explicit builder payments, external
+hedging, and non-optimal searcher execution. The single-tick approximation is least accurate for bundles that cross
+relevant tick boundaries, and decoded calldata slippage is still available only for a subset of victim transactions.
+This coverage limitation is especially severe for JIT-sandwich events. These limitations do not invalidate the profit
+ceilings, but they delimit their use: the formulas are best viewed as tractable upper-bound benchmarks, with tick-aware
+replay and broader router-level slippage decoding needed for sharper event-level accounting.
+
+\appendix
+\section{Tick-aware rules for Uniswap v3 execution}
+\label{app:tick-rules}
+
+\paragraph{State and notation.}
+Let \(S=\sqrt{P}\) denote the square-root price (X in Y) and \(L\) the \emph{active} liquidity of the current tick, whose boundaries are \((S_\ell,S_u)\) with \(S_\ell<S<S_u\).
+The pool charges a fee-on-input \(f\); write \(r=1-f\).
+For intuition within a tick, define the virtual reserves \(\tilde x=L/S\) and \(\tilde y=L\,S\) (so \(\tilde x\,\tilde y=L^2\)).
+Only \emph{swaps} move price; \emph{mints/burns} are price-neutral.
+
+\subsection{Swaps within a tick (price update and amounts)}
+\label{app:swaps-within-tick}
+\textbf{X\(\to\)Y (consume X, output Y).}
+For effective input \(x_{\mathrm{eff}}=r\,x_{\mathrm{in}}\):
+\begin{equation}
+S'=\frac{1}{\,S^{-1}+x_{\mathrm{eff}}/L\,},\qquad
+\Delta y = L\,(S'-S),\qquad
+\text{fees in X} = f\,x_{\mathrm{in}}.
+\end{equation}
+
+\noindent
+\textbf{Y\(\to\)X (consume Y, output X).}
+For effective input \(y_{\mathrm{eff}}=r\,y_{\mathrm{in}}\):
+\begin{equation}
+S' = S + \frac{y_{\mathrm{eff}}}{L},\qquad
+\Delta x = L\Big(S^{-1}-S'^{-1}\Big),\qquad
+\text{fees in Y} = f\,y_{\mathrm{in}}.
+\end{equation}
+
+\noindent\emph{Interpretation.}
+Within a tick these are exactly the constant-product updates on \((\tilde x,\tilde y)\) using the \emph{effective} input \(r\) (fees are withheld from input and added to the pool in the input token).
+The signs of \(\Delta x,\Delta y\) above are pool-side deltas; amounts received by the trader have the opposite sign.
+
+\subsection{Tick boundaries (capacity and traversal)}
+\label{app:boundaries}
+\textbf{Capacity to the lower boundary} \(S_\ell\) for a \emph{downward} move (X\(\to\)Y):
+\begin{equation}
+x_{\max}^{(\mathrm{eff})}=L\!\left(\frac{1}{S_\ell}-\frac{1}{S}\right),\qquad
+x_{\max}= \frac{x_{\max}^{(\mathrm{eff})}}{r}.
+\end{equation}
+
+\noindent
+\textbf{Capacity to the upper boundary} \(S_u\) for an \emph{upward} move (Y\(\to\)X):
+\begin{equation}
+y_{\max}^{(\mathrm{eff})}=L\,(S_u-S),\qquad
+y_{\max}=\frac{y_{\max}^{(\mathrm{eff})}}{r}.
+\end{equation}
+
+\noindent
+\textbf{Boundary rule.}
+When a boundary is reached, update active liquidity:
+\begin{equation}
+L \leftarrow L \pm \Delta L_{\mathrm{tick}},
+\end{equation}
+where \(\Delta L_{\mathrm{tick}}\) is the net liquidity change encoded at that boundary. Then advance to the next active tick \((S_\ell,S_u)\) and continue.
+(Only the \emph{active} tick’s \(L\) affects price moves.)
+
+\subsection{Liquidity changes (mints and burns)}
+\label{app:mints-burns}
+\paragraph{General mint (range \([\;S_a,S_b\;]\) with \(S_a<S_b\)).}
+Adding \(\Delta L\) does \emph{not} move price.
+The deposited principal amounts at current \(S\) are
+\begin{equation}
+(\Delta x,\Delta y)=
+\begin{cases}
+\Big(\Delta L\!\big(\dfrac{1}{S_a}-\dfrac{1}{S_b}\big),\; 0\Big), & S\le S_a,\\[8pt]
+\Big(\Delta L\!\big(\dfrac{1}{S}-\dfrac{1}{S_b}\big),\; \Delta L\,(S-S_a)\Big), & S_a<S<S_b,\\[8pt]
+\Big(0,\; \Delta L\,(S_b-S_a)\Big), & S\ge S_b.
+\end{cases}
+\end{equation}
+If \(S\in[S_a,S_b)\), the position is \emph{active} and the active liquidity becomes \(L\leftarrow L+\Delta L\).
+If \(S\notin[S_a,S_b)\), the deposit is \emph{inactive now} (no change to active \(L\)) and becomes active only when price re-enters the range.
+
+\paragraph{JIT mint (ultra-narrow around the current tick).}
+Take \([S_a,S_b]\) to coincide with the current tick; set \(\alpha=\Delta L/L_{\mathrm{base}}\).
+Then, while price stays in the tick,
+\begin{equation}
+L \leftarrow (1+\alpha)\,L_{\mathrm{base}},\qquad
+(\tilde x,\tilde y)\ \text{scale by }(1+\alpha).
+\end{equation}
+This is the formal justification for the ``state scales by \(1+\alpha\)'' step used in
+Section~\ref{sec:mathematical-overview}.
+If price leaves the tick before a burn, the JIT position becomes \emph{inactive} (it no longer contributes to active \(L\)) until price re-enters or the position is burned.
+
+\paragraph{General burn (range \([\;S_a,S_b\;]\)).}
+Removing \(\Delta L\) does \emph{not} move price.
+The withdrawn principal at current \(S\) is
+\begin{equation}
+(\Delta x,\Delta y)=
+\begin{cases}
+\Big(\Delta L\!\big(\dfrac{1}{S_a}-\dfrac{1}{S_b}\big),\; 0\Big), & S\le S_a,\\[8pt]
+\Big(\Delta L\!\big(\dfrac{1}{S}-\dfrac{1}{S_b}\big),\; \Delta L\,(S-S_a)\Big), & S_a<S<S_b,\\[8pt]
+\Big(0,\; \Delta L\,(S_b-S_a)\Big), & S\ge S_b.
+\end{cases}
+\end{equation}
+If the position is \emph{active} at burn time, update active liquidity \(L\leftarrow L-\Delta L\).
+If the position is \emph{inactive}, burning does not change active \(L\) (you still withdraw principal computed at current \(S\) per the cases above).
+
+\paragraph{Fee accruals for mints/burns.}
+Fees are collected \emph{pro-rata to active liquidity and only while the position is active}.
+In a swap that consumes input \(q\) with fee \(f\), the pool retains \(f\,q\) of the \emph{input} token. A position active during that swap accrues the share
+\(\dfrac{\Delta L}{L_{\mathrm{active}}}\times f\,q\)
+(up to rounding) into its uncollected fees.
+Burning (or an explicit \texttt{collect}) realizes the position’s uncollected fees in their respective tokens \emph{in addition to} the principal amounts above.
+For a JIT mint active only for the victim swap, the fee share during that swap is \(\dfrac{\alpha}{1+\alpha}\) of the victim's fee in the input token (again subject to rounding and any protocol fee).
+
+
+\bibliographystyle{abbrv}
+\bibliography{bibliography}
+\end{document}
