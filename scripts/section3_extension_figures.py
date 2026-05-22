@@ -27,12 +27,13 @@ from plotly.subplots import make_subplots
 from mev_pipeline.paths import MEV_OUT_DIR, REPO_ROOT
 
 
-STRATEGY_ORDER = ["Pure JIT", "JIT-Sandwich", "Classical", "ReverseBackrun"]
+STRATEGY_RENAMES = {"ReverseBackrun": "Reverse back-run candidates"}
+STRATEGY_ORDER = ["Pure JIT", "JIT-Sandwich", "Classical", "Reverse back-run candidates"]
 STRATEGY_COLORS = {
     "Pure JIT": "#1f77b4",
     "JIT-Sandwich": "#d62728",
     "Classical": "#2ca02c",
-    "ReverseBackrun": "#9467bd",
+    "Reverse back-run candidates": "#9467bd",
 }
 TICK_CLASS_ORDER = ["single_tick", "local_multi_tick", "relevant_multi_tick"]
 TICK_CLASS_LABELS = {
@@ -109,6 +110,12 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=MEV_OUT_DIR / "section3_complete_parameter_profit_comparison.csv",
         help="Complete-parameter profit comparison CSV.",
+    )
+    parser.add_argument(
+        "--complete-net",
+        type=Path,
+        default=MEV_OUT_DIR / "section3_complete_parameter_net_profit.csv",
+        help="Complete-parameter gas-adjusted profit comparison CSV.",
     )
     parser.add_argument(
         "--outdir",
@@ -202,8 +209,10 @@ def read_csv_checked(path: Path, columns: Iterable[str]) -> pd.DataFrame:
     """
     if not path.exists():
         raise FileNotFoundError(f"Required input does not exist: {path}")
-    df = pd.read_csv(path)
+    df = pd.read_csv(path, low_memory=False)
     require_columns(df, columns, label=str(path))
+    if "strategy" in df.columns:
+        df["strategy"] = df["strategy"].replace(STRATEGY_RENAMES)
     return df
 
 
@@ -946,6 +955,126 @@ def plot_complete_parameter_comparison(complete: pd.DataFrame) -> go.Figure:
     return apply_common_layout(fig, title="Complete-parameter profit comparison")
 
 
+def plot_complete_parameter_net_profit(complete_net: pd.DataFrame) -> go.Figure:
+    """
+    Plot after-gas profit diagnostics on the complete slippage-and-gas subset.
+
+    Parameters
+    ----------
+    complete_net:
+        Complete-parameter net-profit dataframe.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        Two-panel figure comparing realized gas-only net profit with the
+        observed-parameter and decoded-slippage-aware gas-adjusted benchmarks.
+
+    Notes
+    -----
+    The same observed gas cost is subtracted from realized and theoretical
+    profits. This figure therefore asks whether the single-tick formulas remain
+    informative for event-level net viability after the actual gas paid is
+    included.
+    """
+    require_columns(
+        complete_net,
+        [
+            "strategy",
+            "complete_slippage_gas",
+            "realized_net_per_x0",
+            "point_theory_net_per_x0",
+            "gamma_ceiling_net_per_x0",
+            "gamma_event_min",
+            "bundle_key",
+        ],
+        label="complete-parameter net comparison",
+    )
+    work = complete_net.loc[complete_net["complete_slippage_gas"].astype(bool)].copy()
+    work = finite_rows(
+        work,
+        [
+            "realized_net_per_x0",
+            "point_theory_net_per_x0",
+            "gamma_ceiling_net_per_x0",
+            "gamma_event_min",
+        ],
+    )
+    strategies = ordered_strategies(work)
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        subplot_titles=(
+            "Observed parameters after gas",
+            "Decoded-slippage ceiling after gas",
+        ),
+        horizontal_spacing=0.12,
+    )
+
+    def add_panel(x_col: str, col: int, x_title: str) -> None:
+        for strategy in strategies:
+            data = work.loc[work["strategy"].eq(strategy)]
+            if data.empty:
+                continue
+            custom = np.stack(
+                [
+                    data["bundle_key"].astype(str),
+                    data["gamma_event_min"].map(lambda value: f"{float(value):.4g}"),
+                ],
+                axis=-1,
+            )
+            fig.add_trace(
+                go.Scattergl(
+                    x=data[x_col],
+                    y=data["realized_net_per_x0"],
+                    mode="markers",
+                    name=strategy,
+                    legendgroup=strategy,
+                    showlegend=(col == 1),
+                    marker=dict(
+                        color=STRATEGY_COLORS.get(strategy, "#555555"),
+                        size=6,
+                        opacity=0.58,
+                    ),
+                    customdata=custom,
+                    hovertemplate=(
+                        "strategy=%{fullData.name}<br>"
+                        "theory net=%{x:.3e}<br>"
+                        "realized net=%{y:.3e}<br>"
+                        "gamma_min=%{customdata[1]}<br>"
+                        "bundle=%{customdata[0]}<extra></extra>"
+                    ),
+                ),
+                row=1,
+                col=col,
+            )
+        values = pd.concat([work[x_col], work["realized_net_per_x0"]])
+        lo = float(values.min())
+        hi = float(values.max())
+        pad = 0.05 * max(abs(lo), abs(hi), 1e-12)
+        fig.add_trace(
+            go.Scatter(
+                x=[lo - pad, hi + pad],
+                y=[lo - pad, hi + pad],
+                mode="lines",
+                line=dict(color="#222222", dash="dash"),
+                name="y = x",
+                hoverinfo="skip",
+                showlegend=False,
+            ),
+            row=1,
+            col=col,
+        )
+        fig.add_hline(y=0.0, line_dash="dot", line_color="#555555", row=1, col=col)
+        fig.add_vline(x=0.0, line_dash="dot", line_color="#555555", row=1, col=col)
+        fig.update_xaxes(title_text=x_title, row=1, col=col)
+        fig.update_yaxes(title_text="Realized net profit per x0", row=1, col=col)
+
+    add_panel("point_theory_net_per_x0", 1, "Observed-parameter net theory per x0")
+    add_panel("gamma_ceiling_net_per_x0", 2, "Gamma-aware net ceiling per x0")
+    return apply_common_layout(fig, title="Complete-parameter gas-adjusted profit comparison")
+
+
 def file_sha256(path: Path) -> str:
     """
     Compute a SHA-256 digest for a file.
@@ -1193,6 +1322,7 @@ def main() -> None:
         "slippage_summary": args.slippage_summary,
         "slippage_event": args.slippage_event,
         "complete_comparison": args.complete_comparison,
+        "complete_net": args.complete_net,
     }
     alpha = read_csv_checked(args.alpha, ["strategy", "alpha", "log10_alpha"])
     event_level = read_csv_checked(
@@ -1239,6 +1369,18 @@ def main() -> None:
             "bundle_key",
         ],
     )
+    complete_net = read_csv_checked(
+        args.complete_net,
+        [
+            "strategy",
+            "complete_slippage_gas",
+            "realized_net_per_x0",
+            "point_theory_net_per_x0",
+            "gamma_ceiling_net_per_x0",
+            "gamma_event_min",
+            "bundle_key",
+        ],
+    )
 
     figures = {
         "section3_ext_alpha_distribution": plot_alpha_distribution(alpha),
@@ -1248,6 +1390,7 @@ def main() -> None:
         "section3_ext_tick_crossing_diagnostics": plot_tick_crossing(tick),
         "section3_ext_slippage_coverage": plot_slippage_coverage(slippage_summary, slippage_event),
         "section3_ext_complete_parameter_comparison": plot_complete_parameter_comparison(complete_comparison),
+        "section3_ext_complete_parameter_net_profit": plot_complete_parameter_net_profit(complete_net),
     }
 
     args.outdir.mkdir(parents=True, exist_ok=True)

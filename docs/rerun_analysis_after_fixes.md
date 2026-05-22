@@ -116,6 +116,9 @@ conda run -n main python scripts/section3_complete_parameter_profit_comparison.p
 conda run -n main python scripts/section3_net_profit_after_gas.py \
   --fee-bps 5 \
   --in-fullgas data/processed/univ3_pool_events_with_gas_2023_refetch.csv
+conda run -n main python scripts/section3_complete_parameter_net_profit.py \
+  --complete-comparison mev_out/section3_complete_parameter_profit_comparison.csv \
+  --gas mev_out/section3_net_profit_after_gas.csv
 conda run -n main python scripts/section3_extension_figures.py
 ```
 
@@ -150,6 +153,7 @@ conda run -n main python scripts/section3_slippage_coverage.py --fee-bps 5
 conda run -n main python scripts/section3_complete_parameter_profit_comparison.py
 conda run -n main python scripts/section3_tick_crossing_diagnostics.py --fee-bps 5
 conda run -n main python scripts/section3_net_profit_after_gas.py --fee-bps 5
+conda run -n main python scripts/section3_complete_parameter_net_profit.py
 conda run -n main python scripts/section3_extension_figures.py
 conda run -n main python docs/scripts/build_report_assets.py
 ```

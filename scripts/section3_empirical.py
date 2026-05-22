@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Plotly version of:
-Section 3 — Profit vs σ (JIT, Classical Sandwich, JIT-Sandwich, Back-run Arbitrage)
+Section 3 — Profit vs σ (JIT, Classical Sandwich, JIT-Sandwich, Back-run candidates)
 
 This script is a realized-PnL diagnostic with origin highlighting. It does not
 overlay the Section 3 theoretical ceilings; use `section3_empirical_simple.py`
@@ -78,7 +78,7 @@ PLOTLY_MARKERS = {
     'JIT': 'circle',
     'Classical sandwich': 'square',
     'JIT-Sandwich': 'triangle-up',
-    'Back-run Arbitrage': 'diamond',
+    'Back-run candidates': 'diamond',
 }
 
 def filter_self_funded(df: pd.DataFrame) -> pd.DataFrame:
@@ -192,7 +192,7 @@ def main():
         include_threshold=True,
     ).rename(columns={"profit": "y"})
     if not backrun.empty:
-        summarize(backrun['y'], 'Back-run Arbitrage y')
+        summarize(backrun['y'], 'Back-run candidates y')
         frames.append(backrun)
 
     if len(frames) == 0:

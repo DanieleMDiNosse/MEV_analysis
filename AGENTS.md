@@ -7,12 +7,15 @@
   - `data/raw/`, `data/interim/`, `data/processed/`, `data/checkpoints/`
 - `mev_out/`: generated results (CSVs/plots; git-ignored). Curated snapshots for the report live in `docs/assets/`.
 - `docs/`: GitHub Pages report (`docs/index.md`) + asset builder (`docs/scripts/build_report_assets.py`).
-- `paper/`: LaTeX sources; build artifacts are ignored.
+- `paper/`: LaTeX sources; build artifacts are ignored. Follow `paper/AGENTS.md` for paper-specific edits.
 
 ## Build, Test, and Development Commands
 This repo is script-first (not a packaged library). Prefer the conda env `main`:
 
 ```bash
+# current unit/regression suite
+conda run -n main python -m pytest
+
 # quick syntax/smoke check
 conda run -n main python -m py_compile scripts/*.py docs/scripts/build_report_assets.py
 
@@ -35,8 +38,9 @@ conda run -n main python scripts/section3_empirical_simple.py --in-jit mev_out/j
 - Avoid adding new dependencies unless necessary; document why in the PR.
 
 ## Testing Guidelines
-- No formal test suite yet; `py_compile` and `--help` runs are the minimum checks.
-- If adding non-trivial logic, add `pytest` tests under `tests/` with small fixture data (never commit multi-GB datasets).
+- A pytest regression suite exists under `tests/`; run `conda run -n main python -m pytest` for broad logic changes or targeted test files for narrow fixes.
+- `py_compile` and relevant `--help` runs are the minimum smoke checks for script-only or documentation-adjacent changes.
+- If adding non-trivial logic, add or extend `pytest` tests under `tests/` with small fixture data (never commit multi-GB datasets).
 
 ## Commit & Pull Request Guidelines
 - Git history is minimal (“Initial commit”, “Add files via upload”), so no strict convention exists.

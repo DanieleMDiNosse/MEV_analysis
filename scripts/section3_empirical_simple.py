@@ -8,7 +8,7 @@ encodes only the strategy:
 - JIT (realized PnL): blue
 - Classical Sandwich (realized PnL): orange
 - JIT-Sandwich (realized PnL): green
-- Back-run Arbitrage (observed PnL): red
+- Back-run candidates (observed PnL): red
 
 No wallet/origin tracking and no address-level highlighting. The default plot
 overlays optimized gas-free single-tick profit ceilings using `alpha_max=1`
@@ -72,6 +72,7 @@ STRATEGY_COLORS = {
     "JIT": "#1f77b4",                 # tab:blue
     "Classical sandwich": "#ff7f0e",  # tab:orange
     "JIT-Sandwich": "#2ca02c",        # tab:green
+    "Back-run candidates": "#d62728", # tab:red
     "Back-run Arbitrage": "#d62728",  # tab:red
 }
 

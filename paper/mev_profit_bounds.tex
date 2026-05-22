@@ -43,9 +43,10 @@ bribes a searcher can rationally pay for inclusion, as functions of swap size, f
 liquidity. The model shows how slippage constraints cap the optimal front-run, how JIT liquidity can relax that cap, and
 when mixed bundles can dominate pure JIT or classical sandwiching. Using on-chain data from the USDC--WETH 0.05\% pool in
 2023, the formulas are evaluated event by event with observed bundle parameters. The diagnostics separate gas costs,
-tick crossing, and calldata-slippage coverage. Because decoded slippage is only partially available, the empirical
-comparison reports both a full-sample observed-parameter benchmark and a complete-parameter subsample that also uses the
-decoded event-level slippage tolerance. The results support a ceiling interpretation of the model rather than a literal
+tick crossing, and calldata-slippage coverage, then intersect decoded slippage with observed gas to test gas-adjusted net
+profitability on the complete subsample. Because decoded slippage is only partially available, the empirical comparison
+reports both a full-sample observed-parameter benchmark and a complete-parameter subsample that also uses the decoded
+event-level slippage tolerance. The results support a ceiling interpretation of the model rather than a literal
 point-prediction interpretation for every realized event.
 \end{abstract}
 
@@ -798,17 +799,21 @@ overlaying realized points on common-calibration ceiling curves: each row uses i
 fee tier, and strategy classification where available. Decoded calldata slippage is then joined as an additional
 event-level parameter. Since this last field is only available for a subset of victim transactions, the empirical
 section separates the full-sample observed-parameter comparison from the smaller complete-parameter comparison that also
-conditions on event-level slippage tolerance.
+conditions on event-level slippage tolerance. The gas-adjusted diagnostic then takes the intersection of that
+complete-parameter subset with events whose searcher-controlled transactions have fetched gas costs.
 
 The heuristic used to collect reverse back-run arbitrages is inherently noisy. A swap that moves the price by more than
 the fee tier is not necessarily followed by a true arbitrage swap; a subsequent swap in the opposite direction can be
-coincidental. To reduce false positives, we keep only swaps that move the price back within $1\%$ of the target $rP_0$.
+coincidental. To reduce false positives, the profit diagnostics keep only reverse back-run rows labelled
+\texttt{candidate}, namely rows that are economically viable and move the price back within $1\%$ of the target $rP_0$.
 
 Profits are evaluated directly from on-chain cash flows as the difference between what the searcher paid and what was
 obtained from the detected strategy, valued in the same numeraire used for normalization. The theory enters the empirical
 pipeline only through the diagnostic quantities and through the reverse-back-run filtering rule described above.
 
-Gas costs, bribes, hedging costs, and external-venue execution costs are not included in these realized profit measures. The points should therefore be interpreted as gross before-gas observations.
+Gas costs, bribes, hedging costs, and external-venue execution costs are not included in the first realized-profit
+measures. Those points should therefore be interpreted as gross before-gas observations. A later diagnostic subtracts the
+observed gas paid by the searcher-controlled transactions, but still excludes bribes, hedging, and off-chain payments.
 
 The empirical patterns are qualitatively consistent with the direction predicted by the theoretical formulas, but the
 detections remain noisy in specific places. In particular:
@@ -819,7 +824,7 @@ detections remain noisy in specific places. In particular:
 
 \subsection{Event-level diagnostics}
 
-The diagnostics below isolate six empirical questions:
+The diagnostics below isolate seven empirical questions:
 \begin{itemize}
     \item whether the observed liquidity multiple is compatible with the
     calibration $\alpha_{\max}=1$,
@@ -827,13 +832,15 @@ The diagnostics below isolate six empirical questions:
     used,
     \item how the comparison changes in the complete-parameter subsample with decoded slippage,
     \item how much of the gross profit survives gas costs,
+    \item whether the combined complete-slippage and complete-gas subsample still supports event-level net-profit
+    comparisons,
     \item whether tick crossing is associated with residuals, and
     \item how much calldata-slippage coverage is available in the detected sample.
 \end{itemize}
 
 Figure~\ref{fig:section3_ext_alpha_distribution} shows that the benchmark $\alpha_{\max}=1$ used in the theoretical
-curves is conservative relative to observed JIT liquidity. The median observed $\alpha$ is about $2.8$ for JIT-sandwich
-bundles and about $34.1$ for pure JIT bundles; the corresponding 90th percentiles are about $5.8$ and $70.2$. This does
+curves is conservative relative to observed JIT liquidity. The median observed $\alpha$ is about $2.9$ for JIT-sandwich
+bundles and about $34.4$ for pure JIT bundles; the corresponding 90th percentiles are about $5.8$ and $69.6$. This does
 not mean that searchers can always deploy such liquidity profitably in the model, because the single-tick approximation
 and the self-funded mixed-bundle condition still matter. It does mean that the plotted $\alpha_{\max}=1$ curves should be
 read as low-capital benchmark ceilings rather than as empirical upper bounds on searcher liquidity.
@@ -848,14 +855,13 @@ read as low-capital benchmark ceilings rather than as empirical upper bounds on 
 Figure~\ref{fig:section3_ext_theory_vs_realized} evaluates the gross single-tick formulas event by event in the full
 sample, using the observed $\sigma$, $\varepsilon$, $\alpha$, fee tier, and realized strategy classification where
 available. This first comparison is an observed-parameter benchmark: it does not require decoded calldata slippage for
-every victim transaction. The relationship is strong for pure JIT and JIT-sandwich observations and remains clearly
-positive for classical sandwich observations. The event-level correlations between theoretical and realized normalized
-gross profits are approximately $0.947$, $0.975$, and $0.757$, respectively, with sign agreement above $95\%$ for the
-sandwich-related samples and equal to $100\%$ for pure JIT. This supports the interpretation that the formulas capture
-the main cross-sectional economics once event-specific bundle parameters are inserted. Reverse back-run candidates are
-the exception: their correlation is weak, at about $0.223$, and sign agreement is only about $7\%$. This is consistent
-with the noisier reverse-back-run detection rule, where a post-victim opposite-direction swap need not be a deliberately
-optimized arbitrage.
+every victim transaction. The relationship is strong for pure JIT, JIT-sandwich, and classical sandwich observations.
+The event-level correlations between theoretical and realized normalized gross profits are approximately $0.949$,
+$0.975$, and $0.950$, respectively, with sign agreement above $95\%$ for the sandwich-related samples and equal to
+$100\%$ for pure JIT. This supports the interpretation that the formulas capture the main cross-sectional economics once
+event-specific bundle parameters are inserted. Reverse back-run candidates remain the weakest fit in magnitude, with
+correlation about $0.324$. Their sign agreement is much higher after the candidate filter, about $89\%$, because the
+subthreshold and failed-reversion rows are no longer pooled into the empirical profit comparison.
 
 \begin{figure}[H]
     \centering
@@ -865,20 +871,20 @@ optimized arbitrage.
 \end{figure}
 
 Figure~\ref{fig:section3_ext_complete_parameter_comparison} repeats the comparison on the subset for which every victim
-transaction in the detected event has finite decoded calldata slippage. This complete-parameter subset contains 1{,}168
-classical sandwiches, 7 JIT-sandwiches, 6{,}009 pure JIT events, and 89{,}407 reverse-backrun candidates. The left panel
+transaction in the detected event has finite decoded calldata slippage. This complete-parameter subset contains 754
+classical sandwiches, 7 JIT-sandwiches, 5{,}656 pure JIT events, and 1{,}231 reverse back-run candidates. The left panel
 keeps the observed-parameter prediction used in Figure~\ref{fig:section3_ext_theory_vs_realized}; the right panel
 replaces the sandwich-family benchmark with the decoded-slippage-aware ceiling, using the event-specific
 $\gamma_{\min}$ and, for JIT-sandwiches, the observed $\alpha$. This makes the complete subset a useful robustness
 check, but it also reveals why decoded slippage must be interpreted as a constraint rather than as a point forecast. For
-classical sandwiches with finite effective caps, the $\gamma$-aware ceiling has correlation about $0.918$ with realized
-gross profit, compared with about $0.627$ for the fixed observed-front-run comparison on the same covered rows. If the
-30 covered classical rows with $\gamma_{\min}=1$ are retained, however, the ceiling becomes effectively unconstrained and
-the Pearson correlation falls to about $0.234$ because a few very large ceilings stretch the scale while realized
-profits remain much smaller. Pure JIT is essentially unchanged because its formula does not depend on a front-run
-slippage cap, while the JIT-sandwich subsample is too small to support a population claim. This figure should therefore
-be read as a sharper robustness check on the covered events and as a diagnostic for the few unbounded-slippage cases,
-not as a replacement for the full-sample diagnostic.
+classical sandwiches with finite effective caps, the $\gamma$-aware ceiling has correlation about $0.863$ with realized
+gross profit, while the observed-front-run comparison has correlation about $0.960$ on the same covered rows. If the 29
+covered classical rows with $\gamma_{\min}=1$ are retained, the ceiling becomes effectively unconstrained and the Pearson
+correlation falls to about $0.380$ because a few very large ceilings stretch the scale while realized profits remain much
+smaller. Pure JIT and reverse back-runs are essentially unchanged by the slippage-aware replacement because their formulas
+do not depend on a front-run slippage cap, while the JIT-sandwich subsample is too small to support a population claim.
+This figure should therefore be read as a covered-subsample robustness check and as a diagnostic for the few
+unbounded-slippage cases, not as a replacement for the full-sample diagnostic.
 
 \begin{figure}[H]
     \centering
@@ -903,14 +909,14 @@ constraints are most relevant.
 \end{figure}
 
 Figure~\ref{fig:section3_ext_gas_net_profit} separates the gas question from the gross AMM-profit question. Gas data
-are complete for all events in the controlled transaction set. Median gas-only net profitability remains positive for
-classical sandwiches, JIT-sandwiches, and pure JIT events, but the gas cost is economically important: the median
-JIT-sandwich gross profit is about $2.11\times10^{-7}$ per $x_0$, while the median gas cost is about
-$2.81\times10^{-7}$ per $x_0$. Component medians are not additive row by row, and the resulting JIT-sandwich median
-net profit remains small at about $1.14\times10^{-8}$ per $x_0$. Pure JIT has lower gross profit but also lower gas
-cost in this sample, with about $93.1\%$ of events remaining net positive. Reverse back-run candidates are not net
-positive under this gas-only accounting, again consistent with their noisy heuristic status. Bribes are intentionally
-excluded from this figure.
+are available for most controlled transaction sets. Median gas-only net profitability remains positive for classical
+sandwiches, JIT-sandwiches, and pure JIT events, but the gas cost is economically important: the median JIT-sandwich
+gross profit is about $1.96\times10^{-7}$ per $x_0$, while the median gas cost is about $2.46\times10^{-7}$ per $x_0$.
+Component medians are not additive row by row, and the resulting JIT-sandwich median net profit remains small at about
+$1.16\times10^{-8}$ per $x_0$. Pure JIT has lower gross profit but also lower gas cost in this sample, with about
+$93.7\%$ of complete-gas events remaining net positive. Reverse back-run candidates are not net positive under this
+gas-only accounting, again consistent with their noisy heuristic status. Bribes are intentionally excluded from this
+figure.
 
 \begin{figure}[H]
     \centering
@@ -919,27 +925,51 @@ excluded from this figure.
     \label{fig:section3_ext_gas_net_profit}
 \end{figure}
 
+Figure~\ref{fig:section3_ext_complete_parameter_net_profit} combines the two extra pieces of information that are
+needed for the event-by-event net-profit question: decoded victim slippage and fetched gas costs for the
+searcher-controlled transactions. The intersection contains 753 classical sandwiches, 5 JIT-sandwiches, 5{,}650 pure
+JIT events, and 1{,}224 reverse back-run candidates. Subtracting the same observed gas cost from realized gross profit
+and from the theoretical benchmark leaves the observed-parameter fit largely intact: the after-gas correlations are about
+$0.954$ for classical sandwiches, $0.958$ for pure JIT, and $0.879$ for reverse back-run candidates; the 5 covered
+JIT-sandwich rows are too few for population inference. Net viability changes materially, however. In the combined
+subsample, about $93.9\%$ of classical sandwiches and $92.4\%$ of pure JIT rows remain gas-only net positive, while only
+about $31.2\%$ of reverse back-run candidates do. The decoded-slippage-aware ceiling remains informative for classical
+sandwiches with finite effective caps, with after-gas correlation about $0.849$ once the 29 $\gamma_{\min}=1$ rows are
+excluded, but it is not a literal realized upper bound for every covered row. This is because the decoded minimum output
+is only a single constraint, while many covered sandwiches cross ticks or involve router details not replayed by the
+single-tick benchmark.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_complete_parameter_net_profit.pdf}
+    \caption{Complete-parameter gas-adjusted profit comparison. The sample requires finite decoded slippage for every victim transaction and complete gas data for the searcher-controlled transactions. The left panel subtracts observed gas from both realized gross profit and the observed-parameter single-tick prediction. The right panel subtracts the same gas cost from the decoded-slippage-aware theoretical ceiling. Bribes, hedging costs, and off-chain payments are not included.}
+    \label{fig:section3_ext_complete_parameter_net_profit}
+\end{figure}
+
 Figure~\ref{fig:section3_ext_tick_crossing_diagnostics} explains why the single-tick assumption is a useful benchmark
-but not a literal execution model for every detected bundle. Pure JIT observations are mostly single-tick in this
-diagnostic, whereas reverse back-run observations are more evenly split, with only a slight majority remaining
-single-tick. By contrast, about $90.0\%$ of classical sandwiches and about $99.8\%$ of detected JIT-sandwich events
-are classified as relevant multi-tick bundles. The residual boxplot is consistent with this distinction: larger
-residuals are concentrated in multi-tick observations, especially for classical sandwiches. This supports the paper's
-modeling choice as a tractable first-order approximation, while also identifying tick-aware replay as the right
-robustness check for the largest residual events.
+but not a literal execution model for every detected bundle. The diagnostic separates strictly single-tick bundles from
+two multi-tick cases. A bundle is labelled local multi-tick when at least one matched swap changes tick, but the largest
+swap-level movement is no more than one tick and the largest relative square-root-price movement is no more than
+$10^{-4}$. Larger crossings are labelled relevant multi-tick. The term ``local'' is only a price-space diagnostic; it
+does not refer to local mempools, private routing, or transaction origin. Pure JIT observations are mostly single-tick in
+this diagnostic, with about $78.6\%$ classified as single-tick. By contrast, about $87.4\%$ of classical sandwiches,
+about $99.8\%$ of detected JIT-sandwich events, and all reverse back-run candidates are classified as relevant multi-tick
+bundles. The residual boxplot is consistent with this distinction: larger residuals are concentrated in multi-tick
+observations, especially for classical sandwiches. This supports the paper's modeling choice as a tractable first-order
+approximation, while also identifying tick-aware replay as the right robustness check for the largest residual events.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_tick_crossing_diagnostics.pdf}
-    \caption{Tick-crossing diagnostics. The left panel reports the share of detected events in each tick-crossing class by strategy. The right panel reports absolute event-level residuals from Figure~\ref{fig:section3_ext_residuals_by_sigma} by tick-crossing class. Larger residuals in relevant multi-tick events indicate where the single-tick approximation is most likely to bind.}
+    \caption{Tick-crossing diagnostics. The left panel reports the share of detected events in each tick-crossing class by strategy. ``Local multi-tick'' means that at least one bundle swap crosses a tick, but the largest swap-level movement is at most one tick and the largest relative square-root-price movement is at most $10^{-4}$; larger crossings are labelled ``relevant multi-tick.'' The right panel reports absolute event-level residuals from Figure~\ref{fig:section3_ext_residuals_by_sigma} by tick-crossing class. Larger residuals in relevant multi-tick events indicate where the single-tick approximation is most likely to bind.}
     \label{fig:section3_ext_tick_crossing_diagnostics}
 \end{figure}
 
 Finally, Figure~\ref{fig:section3_ext_slippage_coverage} reports the calldata-slippage coverage that determines how far
 Figure~\ref{fig:section3_ext_complete_parameter_comparison} can be generalized. Coverage is no longer zero after the
 completed decoding run, but it remains uneven across strategy classes. Finite slippage is available for all victim
-transactions in about $43.3\%$ of classical sandwich events, $31.4\%$ of pure JIT events, $29.5\%$ of reverse-backrun
-candidates, and only $1.3\%$ of JIT-sandwich events. The transaction-level coverage rates are similar for strategies
+transactions in about $37.6\%$ of classical sandwich events, $31.4\%$ of pure JIT events, $6.0\%$ of reverse back-run
+candidates, and only $1.4\%$ of JIT-sandwich events. The transaction-level coverage rates are similar for strategies
 with one victim transaction per event, but the multi-victim sandwich samples lose additional events when every victim
 transaction must have a finite decoded tolerance. The correct interpretation is therefore conditional: event-level
 $\gamma$ can be used for a covered robustness subsample, but the full population comparison still requires the
@@ -979,24 +1009,28 @@ observed bundle parameters, they align closely with realized gross profits for p
 and remain directionally informative for classical sandwiches, while reverse back-run candidates remain noisier. The
 complete-parameter subsample adds decoded event-level slippage to this comparison. It is informative for classical
 sandwiches with finite effective slippage caps and for pure JIT, but a few $\gamma=1$ rows create very large theoretical
-ceilings and the covered JIT-sandwich sample remains too small for population claims. Gas costs materially reduce the
-surplus available for bribes, and the observed JIT liquidity multiples show that the benchmark $\alpha_{\max}=1$ should
-be read as a conservative calibration rather than an empirical upper bound. The diagnostics therefore suggest that the
-model captures the leading cross-sectional economics where its assumptions are close to the detected execution path.
+ceilings and the covered JIT-sandwich sample remains too small for population claims. Intersecting the complete-slippage
+subsample with complete gas data gives the closest answer to the event-level accounting question: after subtracting
+observed gas from both realized profits and theoretical benchmarks, the observed-parameter formulas remain strongly
+correlated with realized net profits for classical sandwiches and pure JIT, while reverse back-run candidates remain much
+less economically viable. Gas costs materially reduce the surplus available for bribes, and the observed JIT liquidity
+multiples show that the benchmark $\alpha_{\max}=1$ should be read as a conservative calibration rather than an empirical
+upper bound. The diagnostics therefore suggest that the model captures the leading cross-sectional economics where its
+assumptions are close to the detected execution path.
 
 Several limitations remain important. The model abstracts from full gas bidding, explicit builder payments, external
 hedging, and non-optimal searcher execution. The single-tick approximation is least accurate for bundles that cross
 relevant tick boundaries, and decoded calldata slippage is still available only for a subset of victim transactions.
-This coverage limitation is especially severe for JIT-sandwich events. These limitations do not invalidate the profit
-ceilings, but they delimit their use: the formulas are best viewed as tractable upper-bound benchmarks, with tick-aware
-replay and broader router-level slippage decoding needed for sharper event-level accounting.
+This coverage limitation is especially severe for JIT-sandwich events and reverse back-run candidates. These limitations
+do not invalidate the profit ceilings, but they delimit their use: the formulas are best viewed as tractable upper-bound
+benchmarks, with tick-aware replay and broader router-level slippage decoding needed for sharper event-level accounting.
 
 \appendix
 \section{Tick-aware rules for Uniswap v3 execution}
 \label{app:tick-rules}
 
 \paragraph{State and notation.}
-Let \(S=\sqrt{P}\) denote the square-root price (X in Y) and \(L\) the \emph{active} liquidity of the current tick, whose boundaries are \((S_\ell,S_u)\) with \(S_\ell<S<S_u\).
+Let \(S=\sqrt{P}\) denote the square-root price, with \(P\) measured as units of \(Y\) per unit of \(X\). This matches the usual Uniswap v3 token0/token1 convention when \(X\) is token0 and \(Y\) is token1; if the economic input token is token1, the labels must be swapped. Let \(L\) be the \emph{active} liquidity of the current tick interval, whose boundaries are \((S_\ell,S_u)\) with \(S_\ell<S<S_u\).
 The pool charges a fee-on-input \(f\); write \(r=1-f\).
 For intuition within a tick, define the virtual reserves \(\tilde x=L/S\) and \(\tilde y=L\,S\) (so \(\tilde x\,\tilde y=L^2\)).
 Only \emph{swaps} move price; \emph{mints/burns} are price-neutral.
@@ -1007,22 +1041,23 @@ Only \emph{swaps} move price; \emph{mints/burns} are price-neutral.
 For effective input \(x_{\mathrm{eff}}=r\,x_{\mathrm{in}}\):
 \begin{equation}
 S'=\frac{1}{\,S^{-1}+x_{\mathrm{eff}}/L\,},\qquad
-\Delta y = L\,(S'-S),\qquad
+y_{\mathrm{out}} = L\,(S-S'),\qquad
 \text{fees in X} = f\,x_{\mathrm{in}}.
 \end{equation}
+The square-root price decreases, the trader receives \(y_{\mathrm{out}}\geq0\), and the pool-side token deltas are \((+x_{\mathrm{in}},-y_{\mathrm{out}})\).
 
 \noindent
 \textbf{Y\(\to\)X (consume Y, output X).}
 For effective input \(y_{\mathrm{eff}}=r\,y_{\mathrm{in}}\):
 \begin{equation}
 S' = S + \frac{y_{\mathrm{eff}}}{L},\qquad
-\Delta x = L\Big(S^{-1}-S'^{-1}\Big),\qquad
+x_{\mathrm{out}} = L\Big(S^{-1}-S'^{-1}\Big),\qquad
 \text{fees in Y} = f\,y_{\mathrm{in}}.
 \end{equation}
+The square-root price increases, the trader receives \(x_{\mathrm{out}}\geq0\), and the pool-side token deltas are \((-x_{\mathrm{out}},+y_{\mathrm{in}})\).
 
 \noindent\emph{Interpretation.}
-Within a tick these are exactly the constant-product updates on \((\tilde x,\tilde y)\) using the \emph{effective} input \(r\) (fees are withheld from input and added to the pool in the input token).
-The signs of \(\Delta x,\Delta y\) above are pool-side deltas; amounts received by the trader have the opposite sign.
+Within a tick these are exactly the constant-product updates on \((\tilde x,\tilde y)\) using the \emph{effective} input \(r\). The fee portion of the gross input is accounted for as fee growth in the input token and does not move the price.
 
 \subsection{Tick boundaries (capacity and traversal)}
 \label{app:boundaries}
@@ -1031,6 +1066,7 @@ The signs of \(\Delta x,\Delta y\) above are pool-side deltas; amounts received 
 x_{\max}^{(\mathrm{eff})}=L\!\left(\frac{1}{S_\ell}-\frac{1}{S}\right),\qquad
 x_{\max}= \frac{x_{\max}^{(\mathrm{eff})}}{r}.
 \end{equation}
+If the remaining gross input is at most \(x_{\max}\), the swap ends inside the current tick using the within-tick formula above. Otherwise the segment consumes gross input \(x_{\max}\), outputs \(L(S-S_\ell)\) units of \(Y\), sets \(S\leftarrow S_\ell\), crosses the lower tick, and continues with the residual input.
 
 \noindent
 \textbf{Capacity to the upper boundary} \(S_u\) for an \emph{upward} move (Y\(\to\)X):
@@ -1038,15 +1074,19 @@ x_{\max}= \frac{x_{\max}^{(\mathrm{eff})}}{r}.
 y_{\max}^{(\mathrm{eff})}=L\,(S_u-S),\qquad
 y_{\max}=\frac{y_{\max}^{(\mathrm{eff})}}{r}.
 \end{equation}
+If the remaining gross input is at most \(y_{\max}\), the swap ends inside the current tick. Otherwise the segment consumes gross input \(y_{\max}\), outputs \(L(S^{-1}-S_u^{-1})\) units of \(X\), sets \(S\leftarrow S_u\), crosses the upper tick, and continues with the residual input.
 
 \noindent
 \textbf{Boundary rule.}
-When a boundary is reached, update active liquidity:
+Let \(\mathrm{liquidityNet}(\tau)\) be the signed net liquidity change stored at initialized tick \(\tau\), positive for liquidity positions whose lower tick is \(\tau\) and negative for positions whose upper tick is \(\tau\). When the price crosses \(\tau\) upward, update
 \begin{equation}
-L \leftarrow L \pm \Delta L_{\mathrm{tick}},
+L \leftarrow L + \mathrm{liquidityNet}(\tau),
 \end{equation}
-where \(\Delta L_{\mathrm{tick}}\) is the net liquidity change encoded at that boundary. Then advance to the next active tick \((S_\ell,S_u)\) and continue.
-(Only the \emph{active} tick’s \(L\) affects price moves.)
+and when it crosses \(\tau\) downward, update
+\begin{equation}
+L \leftarrow L - \mathrm{liquidityNet}(\tau).
+\end{equation}
+Then advance to the adjacent tick interval and continue. Only the \emph{active} interval's \(L\) affects the next price move.
 
 \subsection{Liquidity changes (mints and burns)}
 \label{app:mints-burns}
@@ -1091,11 +1131,11 @@ If the position is \emph{inactive}, burning does not change active \(L\) (you st
 
 \paragraph{Fee accruals for mints/burns.}
 Fees are collected \emph{pro-rata to active liquidity and only while the position is active}.
-In a swap that consumes input \(q\) with fee \(f\), the pool retains \(f\,q\) of the \emph{input} token. A position active during that swap accrues the share
+For each swap segment executed while a position is active, if the segment consumes gross input \(q\) with fee \(f\), the position accrues the share
 \(\dfrac{\Delta L}{L_{\mathrm{active}}}\times f\,q\)
-(up to rounding) into its uncollected fees.
-Burning (or an explicit \texttt{collect}) realizes the position’s uncollected fees in their respective tokens \emph{in addition to} the principal amounts above.
-For a JIT mint active only for the victim swap, the fee share during that swap is \(\dfrac{\alpha}{1+\alpha}\) of the victim's fee in the input token (again subject to rounding and any protocol fee).
+(up to rounding) into its uncollected fees in the input token.
+Burning (or an explicit \texttt{collect}) realizes the position's uncollected fees in their respective tokens \emph{in addition to} the principal amounts above.
+For a JIT mint active only for the victim swap and not crossed out of range during that swap, the fee share is \(\dfrac{\alpha}{1+\alpha}\) of the victim's fee in the input token (again subject to rounding and any protocol fee). If the victim swap crosses out of the JIT range, this pro-rata share applies only to the in-range segment.
 
 
 \bibliographystyle{abbrv}

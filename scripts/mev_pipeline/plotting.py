@@ -374,7 +374,7 @@ def prepare_backrun_frame(
         {
             "sigma": sigma_series(df_backrun["sigma_gross"], use_abs=use_abs_sigma),
             "profit": pd.to_numeric(df_backrun["profit_obs_per_x0"], errors="coerce"),
-            "label": "Back-run Arbitrage",
+            "label": "Back-run candidates",
             "under_threshold": False,
             "threshold_reason": "not checked",
         }
