@@ -8,7 +8,7 @@ import pytest
 
 from mev_collect import (
     Q96,
-    REVERSE_BACKRUN_NEAR_TARGET_REL_TOL,
+    REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL,
     Schema,
     augment_jit,
     augment_reverse_backruns,
@@ -109,8 +109,109 @@ def test_augment_reverse_backruns_uses_direction_aware_near_target():
 
     augmented = augment_reverse_backruns(df, fee_bps=fee_bps)
 
-    assert REVERSE_BACKRUN_NEAR_TARGET_REL_TOL == 0.01
+    assert REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL == 0.01
     assert augmented["near_target"].tolist() == [True, False, True, False]
+
+
+def test_augment_reverse_backruns_uses_fee_scaled_default_target_tolerance_with_legacy_override():
+    fee_bps = 5.0
+    p0 = 2.0
+    r = 1.0 - fee_bps / 10_000.0
+    target = r * p0
+    # This is inside the historical 1% window but outside the stricter
+    # default fee-scaled 2 * fee window for a 5 bps pool.
+    loose_but_not_strict = target + 0.01
+    df = pd.DataFrame([_reverse_backrun_candidate("x2y", loose_but_not_strict)])
+
+    strict = augment_reverse_backruns(df, fee_bps=fee_bps)
+    legacy = augment_reverse_backruns(
+        df,
+        fee_bps=fee_bps,
+        near_target_rel_tol=REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL,
+    )
+
+    assert strict.loc[0, "target_tolerance_bps"] == pytest.approx(10.0)
+    assert bool(strict.loc[0, "near_target"]) is False
+    assert legacy.loc[0, "target_tolerance_bps"] == pytest.approx(100.0)
+    assert bool(legacy.loc[0, "near_target"]) is True
+
+
+def test_augment_reverse_backruns_requires_near_target_and_positive_profit_for_candidate():
+    fee_bps = 5.0
+    p0 = 2.0
+    r = 1.0 - fee_bps / 10_000.0
+    target = r * p0
+    rows = []
+    profitable_near = _reverse_backrun_candidate("x2y", target)
+    profitable_near.update(back_a0=-30.0, back_a1=58.0)
+    rows.append(profitable_near)
+
+    profitable_off_target = _reverse_backrun_candidate("x2y", target + 0.01)
+    profitable_off_target.update(back_a0=-30.0, back_a1=58.0)
+    rows.append(profitable_off_target)
+
+    unprofitable_near = _reverse_backrun_candidate("x2y", target)
+    unprofitable_near.update(back_a0=-28.0, back_a1=58.0)
+    rows.append(unprofitable_near)
+
+    same_direction_profitable = _reverse_backrun_candidate("x2y", target)
+    same_direction_profitable.update(back_a0=1.0, back_a1=-100.0)
+    rows.append(same_direction_profitable)
+
+    augmented = augment_reverse_backruns(pd.DataFrame(rows), fee_bps=fee_bps)
+
+    assert augmented["reverse_label"].tolist() == [
+        "candidate",
+        "off_target",
+        "unprofitable",
+        "wrong_back_direction",
+    ]
+    assert augmented["high_confidence_candidate"].tolist() == [True, False, False, False]
+    assert augmented["high_confidence_candidate"].tolist() == augmented["reverse_label"].eq("candidate").tolist()
+    assert augmented["reverse_subtype"].tolist() == [
+        "atomic_high_confidence",
+        "atomic_noisy",
+        "atomic_noisy",
+        "incidental",
+    ]
+
+
+def test_augment_reverse_backruns_adds_target_error_improvement_and_size_ratio_both_directions():
+    fee_bps = 5.0
+    p0 = 2.0
+    r = 1.0 - fee_bps / 10_000.0
+    sigma = 30.0 / 1_000.0
+    target_x2y = r * p0
+    target_y2x = p0 / r
+    df = pd.DataFrame(
+        [
+            {
+                **_reverse_backrun_candidate("x2y", target_x2y),
+                "back_a0": -30.0,
+                "back_a1": 58.0,
+            },
+            {
+                **_reverse_backrun_candidate("y2x", target_y2x),
+                "S_net_token0": -60.0,
+                "S_net_token1": 60.0,
+                "back_a0": 29.0,
+                "back_a1": -60.0,
+            },
+        ]
+    )
+
+    augmented = augment_reverse_backruns(df, fee_bps=fee_bps)
+
+    opt_x2y = 2_000.0 / r * (math.sqrt(r) - 1.0 / (1.0 + r * sigma))
+    opt_y2x = 1_000.0 / r * (math.sqrt(r) - 1.0 / (1.0 + r * sigma))
+    assert augmented["target_error_bps"].tolist() == pytest.approx([0.0, 0.0])
+    assert augmented["target_improvement_ratio"].tolist() == pytest.approx([0.0, 0.0])
+    assert augmented.loc[0, "backrun_input_obs"] == pytest.approx(58.0)
+    assert augmented.loc[0, "backrun_input_opt"] == pytest.approx(opt_x2y)
+    assert augmented.loc[0, "observed_vs_optimal_size_ratio"] == pytest.approx(58.0 / opt_x2y)
+    assert augmented.loc[1, "backrun_input_obs"] == pytest.approx(29.0)
+    assert augmented.loc[1, "backrun_input_opt"] == pytest.approx(opt_y2x)
+    assert augmented.loc[1, "observed_vs_optimal_size_ratio"] == pytest.approx(29.0 / opt_y2x)
 
 
 def test_detect_reverse_backrun_in_block_finds_opposite_adjacent_swaps():

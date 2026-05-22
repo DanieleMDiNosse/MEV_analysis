@@ -711,8 +711,12 @@ def filter_reverse_backrun_profit_sample(reverse: pd.DataFrame) -> pd.DataFrame:
     Notes
     -----
     The raw reverse detector intentionally over-collects adjacent opposite-side
-    swaps.  Section 3 profit diagnostics use only `reverse_label == "candidate"`
-    because subthreshold/no-reversion rows are treated as heuristic noise.
+    swaps.  Section 3 profit diagnostics use only `reverse_label == "candidate"`.
+    In current tidy files, that label is reserved for high-confidence atomic
+    reverse back-runs: viable victim displacement, correct reverse-leg direction,
+    target improvement, near-target execution, and positive observed gross
+    profit.  Subthreshold, no-reversion, off-target, and unprofitable rows are
+    treated as heuristic noise for this comparison.
 
     Examples
     --------

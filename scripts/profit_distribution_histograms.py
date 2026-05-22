@@ -3,8 +3,9 @@
 
 The script reads the tidy outputs produced by ``scripts/mev_collect.py`` and
 writes a four-panel histogram plus a compact summary table.  Back-runs are
-restricted to rows labelled ``reverse_label == 'candidate'`` because the full
-reverse-backrun detector intentionally emits many subthreshold adjacency rows.
+restricted to rows labelled ``reverse_label == 'candidate'`` because that label
+is reserved for the stricter high-confidence atomic reverse-backrun subset; raw
+opposite-side adjacency rows can include off-target or unprofitable noise.
 """
 
 from __future__ import annotations

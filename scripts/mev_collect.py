@@ -76,9 +76,15 @@ from mev_pipeline.theory import (
 )
 from mev_pipeline.validation import first_present, require_columns
 
-# Keep the historical 1% near-target threshold for compatibility. This is much
-# wider than a 5 bps pool fee, so tests use wider fees when isolating direction.
-REVERSE_BACKRUN_NEAR_TARGET_REL_TOL = 1e-2
+# The legacy reverse-backrun filter used a fixed 1% near-target window.  Keep it
+# available for backwards-compatible diagnostics, but use a fee-scaled default in
+# `augment_reverse_backruns` so a 5 bps pool is not filtered with a 100 bps band.
+REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL = 1e-2
+# Backwards-compatible alias for old callers; the default path is fee-scaled via
+# `_reverse_backrun_default_near_target_rel_tol`, not this legacy constant.
+REVERSE_BACKRUN_NEAR_TARGET_REL_TOL = REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL
+REVERSE_BACKRUN_NEAR_TARGET_FEE_MULTIPLIER = 2.0
+REVERSE_BACKRUN_MIN_NEAR_TARGET_REL_TOL = 1e-4
 
 # This analysis pipeline is scoped to the canonical Uniswap v3 USDC/WETH 0.05%
 # pool, whose token ordering is token0=USDC (6 decimals), token1=WETH
@@ -817,7 +823,50 @@ def _reverse_backrun_target_price(
     return np.where(victim_x2y, fee_retention * p0, _safe_div(p0, fee_retention))
 
 
-def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.DataFrame:
+def _reverse_backrun_default_near_target_rel_tol(fee_fraction: float) -> float:
+    """Return the default target-distance tolerance for reverse back-runs.
+
+    The tolerance is expressed as a fraction of the pre-victim price.  It scales
+    with the pool fee because an economically meaningful no-arbitrage band should
+    be much tighter for a 5 bps pool than the historical 1% diagnostic window.
+    """
+    if not np.isfinite(fee_fraction) or fee_fraction < 0.0:
+        return REVERSE_BACKRUN_MIN_NEAR_TARGET_REL_TOL
+    return max(
+        REVERSE_BACKRUN_NEAR_TARGET_FEE_MULTIPLIER * float(fee_fraction),
+        REVERSE_BACKRUN_MIN_NEAR_TARGET_REL_TOL,
+    )
+
+
+def _reverse_backrun_opt_input_opposite_token(
+    opposite_reserve: np.ndarray,
+    fee_retention: float,
+    sigma_native_gross: np.ndarray,
+) -> np.ndarray:
+    """Compute optimal reverse-leg input in the opposite token units."""
+    reserve = np.asarray(opposite_reserve, dtype=float)
+    sigma = np.asarray(sigma_native_gross, dtype=float)
+    u = 1.0 + fee_retention * sigma
+    edge = np.sqrt(fee_retention) - _safe_div(1.0, u)
+    raw = _safe_div(reserve, fee_retention) * np.maximum(edge, 0.0)
+    valid = (
+        np.isfinite(reserve)
+        & (reserve >= 0.0)
+        & np.isfinite(sigma)
+        & (sigma >= 0.0)
+        & np.isfinite(fee_retention)
+        & (fee_retention > 0.0)
+        & np.isfinite(u)
+        & (u > 0.0)
+    )
+    return np.where(valid, raw, np.nan)
+
+
+def augment_reverse_backruns(
+    df: pd.DataFrame,
+    fee_bps: Optional[float],
+    near_target_rel_tol: Optional[float] = None,
+) -> pd.DataFrame:
     """Add Section 3 diagnostics to detected reverse-backrun candidates.
 
     Parameters
@@ -829,6 +878,11 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     fee_bps:
         Pool fee in basis points. If ``None``, the historical default of
         5 bps is used.
+    near_target_rel_tol:
+        Optional near-target tolerance as a fraction of the pre-victim price. If
+        omitted, a fee-scaled default ``max(2 * fee_fraction, 1 bp)`` is used.
+        Pass ``REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL`` to reproduce the old
+        fixed 1% diagnostic window.
 
     Returns
     -------
@@ -839,9 +893,11 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     Notes
     -----
     The near-target flag uses a direction-aware target: ``r * P0`` for x->y
-    victims and ``P0 / r`` for y->x victims. Its tolerance remains the legacy
-    1% of ``P0`` so existing downstream diagnostics keep the same strictness
-    except for the corrected target direction.
+    victims and ``P0 / r`` for y->x victims.  By default, its tolerance is
+    fee-scaled rather than the old fixed 1% window.  The ``candidate`` label is a
+    stricter high-confidence label requiring viability, correct direction,
+    reversion, target improvement, near-target execution, and positive observed
+    gross profit.
     """
     if df.empty:
         return df
@@ -850,6 +906,11 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
         fee_bps = 5.0
     f = float(fee_bps) / 10_000.0
     r = 1.0 - f
+    if near_target_rel_tol is None:
+        near_target_rel_tol = _reverse_backrun_default_near_target_rel_tol(f)
+    near_target_rel_tol = float(near_target_rel_tol)
+    if not np.isfinite(near_target_rel_tol) or near_target_rel_tol < 0.0:
+        raise ValueError("near_target_rel_tol must be a finite non-negative fraction")
 
     x0 = df['x0'].astype(float).to_numpy()
     y0 = df['y0'].astype(float).to_numpy()
@@ -892,7 +953,8 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     back_a0 = df['back_a0'].astype(float).to_numpy()
     back_a1 = df['back_a1'].astype(float).to_numpy()
     back_x2y = (back_a0 > 0) & (back_a1 < 0)
-    back_y2x = ~back_x2y
+    back_y2x = (back_a0 < 0) & (back_a1 > 0)
+    back_dir_ok = np.where(dir_x2y, back_y2x, back_x2y)
     # Trader cashflows use the *gross* pool deltas (no `/r` conversion needed).
     x_cost = np.where(back_x2y,  back_a0, 0.0)
     x_get  = np.where(back_y2x, -back_a0,     0.0)
@@ -921,18 +983,77 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
     reverted = np.where(np.isfinite(P_back) & np.isfinite(P_post), reverted, False)
 
     target_price = _reverse_backrun_target_price(P0, r, dir_x2y)
-    target_abs_tolerance = REVERSE_BACKRUN_NEAR_TARGET_REL_TOL * np.abs(P0)
+    target_abs_tolerance = near_target_rel_tol * np.abs(P0)
+    target_error_abs = np.abs(P_back - target_price)
+    target_error_bps = _safe_div(target_error_abs, np.abs(P0)) * 10_000.0
+    pre_backrun_target_error_abs = np.abs(P_post - target_price)
+    target_improvement_ratio = _safe_div(target_error_abs, pre_backrun_target_error_abs)
+    target_improved = (
+        np.isfinite(target_error_abs)
+        & np.isfinite(pre_backrun_target_error_abs)
+        & (target_error_abs < pre_backrun_target_error_abs)
+    )
     near_target = (
         np.isfinite(P0) & np.isfinite(P_back) & np.isfinite(target_price) &
-        (np.abs(P_back - target_price) <= target_abs_tolerance)
+        (target_error_abs <= target_abs_tolerance)
     )
 
-    reverse_label = np.where(
-        ~viable_sigma, 'subthreshold',
-        np.where(
-            ~dir_ok, 'wrong_sign',
-            np.where(~reverted, 'no_reversion', 'candidate')
-        )
+    opposite_reserve = np.where(dir_x2y, y0, x0)
+    backrun_input_opt = _reverse_backrun_opt_input_opposite_token(
+        opposite_reserve,
+        r,
+        sigma_native_gross,
+    )
+    backrun_input_obs = np.where(
+        dir_x2y,
+        np.where(back_y2x, back_a1, np.nan),
+        np.where(back_x2y, back_a0, np.nan),
+    )
+    observed_vs_optimal_size_ratio = _safe_div(backrun_input_obs, backrun_input_opt)
+
+    gross_profitable = np.isfinite(profit_obs_token0) & (profit_obs_token0 > 0.0)
+    high_confidence_candidate = (
+        viable_sigma
+        & dir_ok
+        & reverted
+        & back_dir_ok
+        & target_improved
+        & near_target
+        & gross_profitable
+    )
+    reverse_label = np.select(
+        [
+            ~viable_sigma,
+            ~dir_ok,
+            ~reverted,
+            ~back_dir_ok,
+            ~target_improved,
+            ~near_target,
+            ~gross_profitable,
+        ],
+        [
+            'subthreshold',
+            'wrong_sign',
+            'no_reversion',
+            'wrong_back_direction',
+            'worse_target',
+            'off_target',
+            'unprofitable',
+        ],
+        default='candidate',
+    )
+    reverse_subtype = np.select(
+        [
+            high_confidence_candidate,
+            viable_sigma & dir_ok & reverted & back_dir_ok & target_improved,
+            np.isfinite(P_back) & np.isfinite(target_price),
+        ],
+        [
+            'atomic_high_confidence',
+            'atomic_noisy',
+            'incidental',
+        ],
+        default='unclassified',
     )
 
     alpha_max_jit = 1.0
@@ -970,8 +1091,20 @@ def augment_reverse_backruns(df: pd.DataFrame, fee_bps: Optional[float]) -> pd.D
         profit_obs_usdc=profit_obs_usdc,
         viable_sigma=viable_sigma,
         reverted=reverted,
+        back_dir_ok=back_dir_ok,
+        target_price=target_price,
+        target_tolerance_bps=near_target_rel_tol * 10_000.0,
+        target_error_bps=target_error_bps,
+        target_improved=target_improved,
+        target_improvement_ratio=target_improvement_ratio,
+        backrun_input_obs=backrun_input_obs,
+        backrun_input_opt=backrun_input_opt,
+        observed_vs_optimal_size_ratio=observed_vs_optimal_size_ratio,
         near_target=near_target,
+        gross_profitable=gross_profitable,
+        high_confidence_candidate=high_confidence_candidate,
         reverse_label=reverse_label,
+        reverse_subtype=reverse_subtype,
         mmax_JIT_token0=mmax_JIT_token0,
         mmax_JIT_usdc=mmax_JIT_usdc,
     )
@@ -1330,6 +1463,15 @@ def parse_args() -> argparse.Namespace:
     # NOTE: argparse help strings use %-formatting; escape literal '%' as '%%'.
     p.add_argument("--gamma", type=float, default=0.01, help="Victim slippage tolerance used in theory constraints (default: %(default)s = 1%%).")
     p.add_argument("--grid-npoints", type=int, default=128, help="Grid size to maximize π(ε) under γ (default: %(default)s).")
+    p.add_argument(
+        "--reverse-near-target-bps",
+        type=float,
+        default=None,
+        help=(
+            "Near-target tolerance for reverse back-runs, in bps of the pre-victim price. "
+            "Default is fee-scaled: max(2 * fee_bps, 1 bp). Use 100 for the legacy 1%% window."
+        ),
+    )
     p.add_argument("--quiet", action="store_true", default=False, help="Less verbose printing (default: %(default)s).")
     p.add_argument("--recompute_jit", action="store_true", default=False, help="Recompute jit detectors even if output files exist (default: %(default)s).")
     p.add_argument("--recompute_sand", action="store_true", default=False, help="Recompute sandwich detectors even if output files exist (default: %(default)s).")
@@ -1410,9 +1552,18 @@ def main():
 
     # Augment with Section 3 metrics
     print("🧮 Computing Section 3 metrics…")
+    reverse_near_target_rel_tol = (
+        None
+        if args.reverse_near_target_bps is None
+        else float(args.reverse_near_target_bps) / 10_000.0
+    )
     jit_df  = augment_jit(jit_df, fee_bps=fee_bps)
     sand_df = augment_sandwich(sand_df, fee_bps=fee_bps, gamma=args.gamma, grid_n=args.grid_npoints)
-    rback_df = augment_reverse_backruns(rback_df, fee_bps=fee_bps)
+    rback_df = augment_reverse_backruns(
+        rback_df,
+        fee_bps=fee_bps,
+        near_target_rel_tol=reverse_near_target_rel_tol,
+    )
 
     # Save
     def save_csv(df_out: pd.DataFrame, name: str):

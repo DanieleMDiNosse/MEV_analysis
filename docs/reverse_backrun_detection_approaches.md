@@ -129,23 +129,32 @@ A useful validation table would include:
 | `cex_dex_or_non_atomic_backrun` | medium/high if external data is good | medium | separate modern back-running / CEX-DEX robustness section |
 | `incidental_reverse_trade` | n/a | n/a | excluded from profit claims |
 
-## Concrete changes to consider in `scripts/mev_collect.py`
+## Implemented reliability changes
 
-1. Rename the current `candidate` or add a new stricter flag:
-   `high_confidence_candidate = viable_sigma & dir_ok & reverted & near_target &
-   (profit_obs_token0 > 0)`.
-2. Make target tolerance a parameter, not a fixed 1% constant. Store both the
-   tolerance and the target error in bps.
-3. Add `target_error_bps`, `target_improvement_ratio`, and
-   `observed_vs_optimal_size_ratio` columns.
-4. Add a separate `reverse_subtype` with values such as:
-   `atomic_high_confidence`, `atomic_noisy`, `cex_dex_like`, `ofa_like`,
-   `incidental`, `unclassified`.
-5. Keep the raw detector output, but make plots/tables default to the stricter
+The detector now implements the core high-confidence atomic filter:
+
+- the default near-target tolerance is fee-scaled (`max(2 * fee_bps, 1 bp)`)
+  instead of the legacy fixed 1% window;
+- the legacy 1% window remains available through
+  `REVERSE_BACKRUN_LEGACY_NEAR_TARGET_REL_TOL` or CLI option
+  `--reverse-near-target-bps 100`;
+- tidy outputs include `target_price`, `target_tolerance_bps`,
+  `target_error_bps`, `target_improved`, `target_improvement_ratio`,
+  `back_dir_ok`, `backrun_input_obs`, `backrun_input_opt`,
+  `observed_vs_optimal_size_ratio`, `gross_profitable`,
+  `high_confidence_candidate`, and `reverse_subtype`;
+- `reverse_label == "candidate"` is now reserved for viable, correctly directed,
+  target-improving, near-target, positive-gross-profit atomic back-runs.
+
+## Concrete future changes to consider in `scripts/mev_collect.py`
+
+1. Keep the raw detector output, but make plots/tables default to the stricter
    high-confidence sample.
-6. For a later robustness pass, implement tick-aware replay using the existing
+2. For a later robustness pass, implement tick-aware replay using the existing
    running-state fields (`tick_before`, `sqrt_before`, `L_before`, etc.) rather
    than relying only on single-tick virtual reserves.
+3. Add a separate non-atomic/CEX-DEX classifier using mempool visibility,
+   builder payments, first-in-pool execution, and external CEX markouts.
 
 ## Sources searched with the arXiv MCP server
 

@@ -363,8 +363,9 @@ def standardize_backrun(reverse: pd.DataFrame, source_file: Path) -> pd.DataFram
     Notes
     -----
     Reverse back-run gas uses only the searcher's back-run transaction.  To
-    match the Section 3 profit sample, the reverse rows are restricted to
-    `reverse_label == "candidate"` before gas-only net profit is computed.
+    match the Section 3 profit sample, the reverse rows are restricted to the
+    high-confidence atomic subset (`reverse_label == "candidate"`) before
+    gas-only net profit is computed.
 
     Examples
     --------
