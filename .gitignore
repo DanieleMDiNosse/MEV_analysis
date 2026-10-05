@@ -224,6 +224,8 @@ mev_out/**
 *.fdb_latexmk
 *.fls
 *.synctex.gz
+paper/*.toc
+paper/*.out
 paper/**/*.aux
 paper/**/*.bbl
 paper/**/*.blg
