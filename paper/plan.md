@@ -1,0 +1,3 @@
+generally speaking, i do not like the fact that every strategy is compared against JIT. JIT should not have any special role here. Hence, provide just the profit equations and discuss the comparision between them via the plot as in figure 5
+
+currently the paper is written following a too techincal narrative: it seems just a report about the results without having a nice story to tell and that guide you across the paper. It is hard to read, there are too much wording-like-this-one that adds a lot of friction in the reading. Section by section, rewrite the paper in a new file called mev_math.tex. Remove also the special role that JIT is now playing in the paper: provide just the profits result for each strategy and comment the comparision only via the plot in figure 5

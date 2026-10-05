@@ -802,10 +802,12 @@ section separates the full-sample observed-parameter comparison from the smaller
 conditions on event-level slippage tolerance. The gas-adjusted diagnostic then takes the intersection of that
 complete-parameter subset with events whose searcher-controlled transactions have fetched gas costs.
 
-The heuristic used to collect reverse back-run arbitrages is inherently noisy. A swap that moves the price by more than
-the fee tier is not necessarily followed by a true arbitrage swap; a subsequent swap in the opposite direction can be
-coincidental. To reduce false positives, the profit diagnostics keep only reverse back-run rows labelled
-\texttt{candidate}, namely rows that are economically viable and move the price back within $1\%$ of the target $rP_0$.
+The raw heuristic used to collect reverse back-run arbitrages is intentionally high recall and therefore noisy. A swap
+that moves the price by more than the fee tier is not necessarily followed by a true arbitrage swap; a subsequent swap in
+the opposite direction can be coincidental. To reduce false positives, the profit diagnostics keep only reverse back-run
+rows labelled \texttt{candidate}. In the current implementation this label requires economic viability, the correct
+reverse direction, an improvement toward the fee-adjusted target price, a fee-scaled near-target test, and positive gross
+profit. For the 5 bps pool, the near-target tolerance is 10 bps rather than the older 1\% window.
 
 Profits are evaluated directly from on-chain cash flows as the difference between what the searcher paid and what was
 obtained from the detected strategy, valued in the same numeraire used for normalization. The theory enters the empirical
@@ -819,7 +821,8 @@ The empirical patterns are qualitatively consistent with the direction predicted
 detections remain noisy in specific places. In particular:
 \begin{itemize}
     \item Several detected classical sandwich observations have negative gross profit; most of these occur below the fixed-size profitability threshold $\sigma_{\min}$.
-    \item Many reverse back-run candidates have near-zero observed profit, consistent with the noisy nature of the detection heuristic and with non-optimal trade sizing.
+    \item Reverse back-run candidates match the single-tick point prediction much more closely after the strict filter,
+    but many still have small gross profits relative to gas costs.
 \end{itemize}
 
 \subsection{Event-level diagnostics}
@@ -858,10 +861,11 @@ available. This first comparison is an observed-parameter benchmark: it does not
 every victim transaction. The relationship is strong for pure JIT, JIT-sandwich, and classical sandwich observations.
 The event-level correlations between theoretical and realized normalized gross profits are approximately $0.949$,
 $0.975$, and $0.950$, respectively, with sign agreement above $95\%$ for the sandwich-related samples and equal to
-$100\%$ for pure JIT. This supports the interpretation that the formulas capture the main cross-sectional economics once
-event-specific bundle parameters are inserted. Reverse back-run candidates remain the weakest fit in magnitude, with
-correlation about $0.324$. Their sign agreement is much higher after the candidate filter, about $89\%$, because the
-subthreshold and failed-reversion rows are no longer pooled into the empirical profit comparison.
+$100\%$ for pure JIT. The stricter reverse-back-run sample contains 15{,}837 candidates and is no longer the weakest fit:
+its observed-parameter correlation is about $0.989$, with $100\%$ sign agreement. This supports the interpretation that
+the formulas capture the main cross-sectional economics once event-specific bundle parameters are inserted, provided that
+the reverse-back-run comparison is restricted to high-confidence atomic candidates rather than raw opposite-direction
+pairs.
 
 \begin{figure}[H]
     \centering
@@ -871,18 +875,21 @@ subthreshold and failed-reversion rows are no longer pooled into the empirical p
 \end{figure}
 
 Figure~\ref{fig:section3_ext_complete_parameter_comparison} repeats the comparison on the subset for which every victim
-transaction in the detected event has finite decoded calldata slippage. This complete-parameter subset contains 754
-classical sandwiches, 7 JIT-sandwiches, 5{,}656 pure JIT events, and 1{,}231 reverse back-run candidates. The left panel
+transaction in the detected event has finite decoded calldata slippage. The regenerated analysis intersects previously
+preserved event-level slippage fields with the refreshed strict reverse-back-run sample. This complete-parameter subset
+contains 754 classical sandwiches, 7 JIT-sandwiches, 5{,}656 pure JIT events, and 803 reverse back-run candidates. The
+left panel
 keeps the observed-parameter prediction used in Figure~\ref{fig:section3_ext_theory_vs_realized}; the right panel
 replaces the sandwich-family benchmark with the decoded-slippage-aware ceiling, using the event-specific
 $\gamma_{\min}$ and, for JIT-sandwiches, the observed $\alpha$. This makes the complete subset a useful robustness
 check, but it also reveals why decoded slippage must be interpreted as a constraint rather than as a point forecast. For
-classical sandwiches with finite effective caps, the $\gamma$-aware ceiling has correlation about $0.863$ with realized
-gross profit, while the observed-front-run comparison has correlation about $0.960$ on the same covered rows. If the 29
-covered classical rows with $\gamma_{\min}=1$ are retained, the ceiling becomes effectively unconstrained and the Pearson
-correlation falls to about $0.380$ because a few very large ceilings stretch the scale while realized profits remain much
-smaller. Pure JIT and reverse back-runs are essentially unchanged by the slippage-aware replacement because their formulas
-do not depend on a front-run slippage cap, while the JIT-sandwich subsample is too small to support a population claim.
+classical sandwiches, the $\gamma$-aware ceiling has correlation about $0.387$ with realized gross profit when the 29
+covered classical rows with $\gamma_{\min}=1$ are retained. These rows make the ceiling effectively unconstrained, so the
+Pearson correlation is pulled down because a few very large ceilings stretch the scale while realized profits remain much
+smaller. On the complete rows, the observed-parameter correlations are about $0.958$ for classical sandwiches, $0.958$
+for pure JIT, and $0.981$ for reverse back-runs. Pure JIT and reverse back-runs are essentially unchanged by the
+slippage-aware replacement because their formulas do not depend on a front-run slippage cap, while the JIT-sandwich
+subsample is too small to support a population claim.
 This figure should therefore be read as a covered-subsample robustness check and as a diagnostic for the few
 unbounded-slippage cases, not as a replacement for the full-sample diagnostic.
 
@@ -914,9 +921,9 @@ sandwiches, JIT-sandwiches, and pure JIT events, but the gas cost is economicall
 gross profit is about $1.96\times10^{-7}$ per $x_0$, while the median gas cost is about $2.46\times10^{-7}$ per $x_0$.
 Component medians are not additive row by row, and the resulting JIT-sandwich median net profit remains small at about
 $1.16\times10^{-8}$ per $x_0$. Pure JIT has lower gross profit but also lower gas cost in this sample, with about
-$93.7\%$ of complete-gas events remaining net positive. Reverse back-run candidates are not net positive under this
-gas-only accounting, again consistent with their noisy heuristic status. Bribes are intentionally excluded from this
-figure.
+$93.7\%$ of complete-gas events remaining net positive. Reverse back-run candidates are mostly not net positive under
+this gas-only accounting: only about $14.0\%$ of complete-gas reverse candidates remain positive, with median net profit
+about $-1.28\times10^{-8}$ per $x_0$. Bribes are intentionally excluded from this figure.
 
 \begin{figure}[H]
     \centering
@@ -927,22 +934,21 @@ figure.
 
 Figure~\ref{fig:section3_ext_complete_parameter_net_profit} combines the two extra pieces of information that are
 needed for the event-by-event net-profit question: decoded victim slippage and fetched gas costs for the
-searcher-controlled transactions. The intersection contains 753 classical sandwiches, 5 JIT-sandwiches, 5{,}650 pure
-JIT events, and 1{,}224 reverse back-run candidates. Subtracting the same observed gas cost from realized gross profit
+searcher-controlled transactions. The decoded slippage requirement defines the complete-parameter subsample; the plotted
+theoretical value remains the single-tick formula evaluated at the observed event parameters, not a counterfactual
+slippage-optimized ceiling. The intersection contains 753 classical sandwiches, 5 JIT-sandwiches, 5{,}650 pure
+JIT events, and 798 reverse back-run candidates. Subtracting the same observed gas cost from realized gross profit
 and from the theoretical benchmark leaves the observed-parameter fit largely intact: the after-gas correlations are about
-$0.954$ for classical sandwiches, $0.958$ for pure JIT, and $0.879$ for reverse back-run candidates; the 5 covered
+$0.954$ for classical sandwiches, $0.958$ for pure JIT, and $0.981$ for reverse back-run candidates; the 5 covered
 JIT-sandwich rows are too few for population inference. Net viability changes materially, however. In the combined
 subsample, about $93.9\%$ of classical sandwiches and $92.4\%$ of pure JIT rows remain gas-only net positive, while only
-about $31.2\%$ of reverse back-run candidates do. The decoded-slippage-aware ceiling remains informative for classical
-sandwiches with finite effective caps, with after-gas correlation about $0.849$ once the 29 $\gamma_{\min}=1$ rows are
-excluded, but it is not a literal realized upper bound for every covered row. This is because the decoded minimum output
-is only a single constraint, while many covered sandwiches cross ticks or involve router details not replayed by the
-single-tick benchmark.
+about $40.6\%$ of reverse back-run candidates do. Thus the event-specific formulas remain informative after gas, while
+observed gas costs absorb much of the reverse-back-run surplus.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_complete_parameter_net_profit.pdf}
-    \caption{Complete-parameter gas-adjusted profit comparison. The sample requires finite decoded slippage for every victim transaction and complete gas data for the searcher-controlled transactions. The left panel subtracts observed gas from both realized gross profit and the observed-parameter single-tick prediction. The right panel subtracts the same gas cost from the decoded-slippage-aware theoretical ceiling. Bribes, hedging costs, and off-chain payments are not included.}
+    \caption{Complete-parameter gas-adjusted profit comparison. The sample requires finite decoded slippage for every victim transaction and complete gas data for the searcher-controlled transactions. The plot subtracts observed gas from both realized gross profit and the observed-parameter single-tick prediction. Bribes, hedging costs, and off-chain payments are not included.}
     \label{fig:section3_ext_complete_parameter_net_profit}
 \end{figure}
 
@@ -966,19 +972,19 @@ approximation, while also identifying tick-aware replay as the right robustness 
 \end{figure}
 
 Finally, Figure~\ref{fig:section3_ext_slippage_coverage} reports the calldata-slippage coverage that determines how far
-Figure~\ref{fig:section3_ext_complete_parameter_comparison} can be generalized. Coverage is no longer zero after the
-completed decoding run, but it remains uneven across strategy classes. Finite slippage is available for all victim
-transactions in about $37.6\%$ of classical sandwich events, $31.4\%$ of pure JIT events, $6.0\%$ of reverse back-run
-candidates, and only $1.4\%$ of JIT-sandwich events. The transaction-level coverage rates are similar for strategies
-with one victim transaction per event, but the multi-victim sandwich samples lose additional events when every victim
-transaction must have a finite decoded tolerance. The correct interpretation is therefore conditional: event-level
-$\gamma$ can be used for a covered robustness subsample, but the full population comparison still requires the
-observed-parameter benchmark in Figure~\ref{fig:section3_ext_theory_vs_realized}.
+Figure~\ref{fig:section3_ext_complete_parameter_comparison} can be generalized. Coverage remains uneven across strategy
+classes. Finite slippage is available for all victim transactions in about $37.6\%$ of classical sandwich events,
+$31.4\%$ of pure JIT events, $5.1\%$ of reverse back-run candidates, and only $1.4\%$ of JIT-sandwich events. The
+transaction-level decoder cache was not available for this regeneration, so the right-panel finite transaction counts are
+reconstructed from preserved event-level coverage and should be read as coverage diagnostics rather than as a new decode
+run. The correct interpretation is therefore conditional: event-level $\gamma$ can be used for a covered robustness
+subsample, but the full population comparison still requires the observed-parameter benchmark in
+Figure~\ref{fig:section3_ext_theory_vs_realized}.
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\linewidth]{figures_st_app/section3_ext_slippage_coverage.pdf}
-    \caption{Slippage calldata coverage diagnostic. The left panel reports event-level finite-slippage coverage by strategy, distinguishing events with at least one finite victim tolerance from events for which every victim transaction has a finite tolerance. The right panel reports unique victim-transaction counts, decoded counts, and finite-slippage counts. The low JIT-sandwich coverage motivates treating decoded-slippage results as a subsample robustness check.}
+    \caption{Slippage calldata coverage diagnostic. The left panel reports event-level finite-slippage coverage by strategy, distinguishing events with at least one finite victim tolerance from events for which every victim transaction has a finite tolerance. The right panel reports victim-transaction counts, decoder-input matches, and finite-slippage counts reconstructed from the preserved event-level cache. The low JIT-sandwich and reverse-back-run coverage motivates treating decoded-slippage results as a subsample robustness check.}
     \label{fig:section3_ext_slippage_coverage}
 \end{figure}
 
@@ -1005,18 +1011,18 @@ classical sandwich in some regions, but this dominance is a regime-dependent imp
 general theorem.
 
 The empirical diagnostics support this ceiling interpretation. When the formulas are evaluated event by event with
-observed bundle parameters, they align closely with realized gross profits for pure JIT and JIT-sandwich observations
-and remain directionally informative for classical sandwiches, while reverse back-run candidates remain noisier. The
-complete-parameter subsample adds decoded event-level slippage to this comparison. It is informative for classical
-sandwiches with finite effective slippage caps and for pure JIT, but a few $\gamma=1$ rows create very large theoretical
-ceilings and the covered JIT-sandwich sample remains too small for population claims. Intersecting the complete-slippage
-subsample with complete gas data gives the closest answer to the event-level accounting question: after subtracting
-observed gas from both realized profits and theoretical benchmarks, the observed-parameter formulas remain strongly
-correlated with realized net profits for classical sandwiches and pure JIT, while reverse back-run candidates remain much
-less economically viable. Gas costs materially reduce the surplus available for bribes, and the observed JIT liquidity
-multiples show that the benchmark $\alpha_{\max}=1$ should be read as a conservative calibration rather than an empirical
-upper bound. The diagnostics therefore suggest that the model captures the leading cross-sectional economics where its
-assumptions are close to the detected execution path.
+observed bundle parameters, they align closely with realized gross profits for pure JIT, JIT-sandwich, and classical
+sandwich observations. After imposing the stricter high-confidence filter, reverse back-run candidates also align closely
+with the observed-parameter benchmark. The complete-parameter subsample adds decoded event-level slippage to this
+comparison. It is informative for classical sandwiches with finite effective slippage caps and for pure JIT, but a few
+$\gamma=1$ rows create very large theoretical ceilings and the covered JIT-sandwich sample remains too small for
+population claims. Intersecting the complete-slippage subsample with complete gas data gives the closest answer to the
+event-level accounting question: after subtracting observed gas from both realized profits and theoretical benchmarks,
+the observed-parameter formulas remain strongly correlated with realized net profits for classical sandwiches, pure JIT,
+and the strict reverse-back-run subsample. Gas costs materially reduce the surplus available for bribes, especially for
+reverse back-runs, and the observed JIT liquidity multiples show that the benchmark $\alpha_{\max}=1$ should be read as a
+conservative calibration rather than an empirical upper bound. The diagnostics therefore suggest that the model captures
+the leading cross-sectional economics where its assumptions are close to the detected execution path.
 
 Several limitations remain important. The model abstracts from full gas bidding, explicit builder payments, external
 hedging, and non-optimal searcher execution. The single-tick approximation is least accurate for bundles that cross

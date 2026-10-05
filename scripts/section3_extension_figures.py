@@ -957,7 +957,7 @@ def plot_complete_parameter_comparison(complete: pd.DataFrame) -> go.Figure:
 
 def plot_complete_parameter_net_profit(complete_net: pd.DataFrame) -> go.Figure:
     """
-    Plot after-gas profit diagnostics on the complete slippage-and-gas subset.
+    Plot observed-parameter after-gas profit diagnostics.
 
     Parameters
     ----------
@@ -967,15 +967,17 @@ def plot_complete_parameter_net_profit(complete_net: pd.DataFrame) -> go.Figure:
     Returns
     -------
     plotly.graph_objects.Figure
-        Two-panel figure comparing realized gas-only net profit with the
-        observed-parameter and decoded-slippage-aware gas-adjusted benchmarks.
+        Single-panel figure comparing realized gas-only net profit with the
+        observed-parameter gas-adjusted theoretical benchmark.
 
     Notes
     -----
     The same observed gas cost is subtracted from realized and theoretical
     profits. This figure therefore asks whether the single-tick formulas remain
     informative for event-level net viability after the actual gas paid is
-    included.
+    included. Decoded slippage is used only to define the complete-parameter
+    subsample, not to replace the observed bundle parameters with a counterfactual
+    optimized ceiling.
     """
     require_columns(
         complete_net,
@@ -984,7 +986,6 @@ def plot_complete_parameter_net_profit(complete_net: pd.DataFrame) -> go.Figure:
             "complete_slippage_gas",
             "realized_net_per_x0",
             "point_theory_net_per_x0",
-            "gamma_ceiling_net_per_x0",
             "gamma_event_min",
             "bundle_key",
         ],
@@ -996,83 +997,66 @@ def plot_complete_parameter_net_profit(complete_net: pd.DataFrame) -> go.Figure:
         [
             "realized_net_per_x0",
             "point_theory_net_per_x0",
-            "gamma_ceiling_net_per_x0",
             "gamma_event_min",
         ],
     )
     strategies = ordered_strategies(work)
-    fig = make_subplots(
-        rows=1,
-        cols=2,
-        subplot_titles=(
-            "Observed parameters after gas",
-            "Decoded-slippage ceiling after gas",
-        ),
-        horizontal_spacing=0.12,
-    )
+    fig = go.Figure()
 
-    def add_panel(x_col: str, col: int, x_title: str) -> None:
-        for strategy in strategies:
-            data = work.loc[work["strategy"].eq(strategy)]
-            if data.empty:
-                continue
-            custom = np.stack(
-                [
-                    data["bundle_key"].astype(str),
-                    data["gamma_event_min"].map(lambda value: f"{float(value):.4g}"),
-                ],
-                axis=-1,
-            )
-            fig.add_trace(
-                go.Scattergl(
-                    x=data[x_col],
-                    y=data["realized_net_per_x0"],
-                    mode="markers",
-                    name=strategy,
-                    legendgroup=strategy,
-                    showlegend=(col == 1),
-                    marker=dict(
-                        color=STRATEGY_COLORS.get(strategy, "#555555"),
-                        size=6,
-                        opacity=0.58,
-                    ),
-                    customdata=custom,
-                    hovertemplate=(
-                        "strategy=%{fullData.name}<br>"
-                        "theory net=%{x:.3e}<br>"
-                        "realized net=%{y:.3e}<br>"
-                        "gamma_min=%{customdata[1]}<br>"
-                        "bundle=%{customdata[0]}<extra></extra>"
-                    ),
-                ),
-                row=1,
-                col=col,
-            )
-        values = pd.concat([work[x_col], work["realized_net_per_x0"]])
-        lo = float(values.min())
-        hi = float(values.max())
-        pad = 0.05 * max(abs(lo), abs(hi), 1e-12)
-        fig.add_trace(
-            go.Scatter(
-                x=[lo - pad, hi + pad],
-                y=[lo - pad, hi + pad],
-                mode="lines",
-                line=dict(color="#222222", dash="dash"),
-                name="y = x",
-                hoverinfo="skip",
-                showlegend=False,
-            ),
-            row=1,
-            col=col,
+    for strategy in strategies:
+        data = work.loc[work["strategy"].eq(strategy)]
+        if data.empty:
+            continue
+        custom = np.stack(
+            [
+                data["bundle_key"].astype(str),
+                data["gamma_event_min"].map(lambda value: f"{float(value):.4g}"),
+            ],
+            axis=-1,
         )
-        fig.add_hline(y=0.0, line_dash="dot", line_color="#555555", row=1, col=col)
-        fig.add_vline(x=0.0, line_dash="dot", line_color="#555555", row=1, col=col)
-        fig.update_xaxes(title_text=x_title, row=1, col=col)
-        fig.update_yaxes(title_text="Realized net profit per x0", row=1, col=col)
+        fig.add_trace(
+            go.Scattergl(
+                x=data["point_theory_net_per_x0"],
+                y=data["realized_net_per_x0"],
+                mode="markers",
+                name=strategy,
+                legendgroup=strategy,
+                marker=dict(
+                    color=STRATEGY_COLORS.get(strategy, "#555555"),
+                    size=6,
+                    opacity=0.58,
+                ),
+                customdata=custom,
+                hovertemplate=(
+                    "strategy=%{fullData.name}<br>"
+                    "observed-parameter theory net=%{x:.3e}<br>"
+                    "realized net=%{y:.3e}<br>"
+                    "gamma_min=%{customdata[1]}<br>"
+                    "bundle=%{customdata[0]}<extra></extra>"
+                ),
+            )
+        )
 
-    add_panel("point_theory_net_per_x0", 1, "Observed-parameter net theory per x0")
-    add_panel("gamma_ceiling_net_per_x0", 2, "Gamma-aware net ceiling per x0")
-    return apply_common_layout(fig, title="Complete-parameter gas-adjusted profit comparison")
+    values = pd.concat([work["point_theory_net_per_x0"], work["realized_net_per_x0"]])
+    lo = float(values.min())
+    hi = float(values.max())
+    pad = 0.05 * max(abs(lo), abs(hi), 1e-12)
+    fig.add_trace(
+        go.Scatter(
+            x=[lo - pad, hi + pad],
+            y=[lo - pad, hi + pad],
+            mode="lines",
+            line=dict(color="#222222", dash="dash"),
+            name="y = x",
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    fig.add_hline(y=0.0, line_dash="dot", line_color="#555555")
+    fig.add_vline(x=0.0, line_dash="dot", line_color="#555555")
+    fig.update_xaxes(title_text="Observed-parameter net theory per x0")
+    fig.update_yaxes(title_text="Realized net profit per x0")
+    return apply_common_layout(fig, title="Observed-parameter gas-adjusted profit comparison")
 
 
 def file_sha256(path: Path) -> str:

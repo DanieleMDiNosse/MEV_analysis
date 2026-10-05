@@ -121,6 +121,17 @@ def parse_args() -> argparse.Namespace:
         default=MEV_OUT_DIR / "section3_victim_slippage.csv",
     )
     parser.add_argument(
+        "--event-slippage-cache",
+        type=Path,
+        default=None,
+        help=(
+            "Optional prior event-level or complete-parameter CSV with decoded "
+            "slippage fields keyed by bundle_key. Use only as an explicit "
+            "provenance-preserving fallback when the transaction-level decoder "
+            "output is unavailable."
+        ),
+    )
+    parser.add_argument(
         "--out",
         type=Path,
         default=MEV_OUT_DIR / "section3_slippage_event_level.csv",
@@ -668,6 +679,93 @@ def compute_event_gamma_fields(df: pd.DataFrame, *, sandwich_grid_n: int) -> pd.
     return out
 
 
+def apply_event_slippage_cache(
+    event_level: pd.DataFrame,
+    cache_path: Path | None,
+    *,
+    sandwich_grid_n: int,
+) -> pd.DataFrame:
+    """Restore decoded event-level slippage fields from an explicit prior cache."""
+    if cache_path is None:
+        return event_level
+    if not cache_path.exists():
+        raise FileNotFoundError(f"Event slippage cache not found: {cache_path}")
+
+    cache = pd.read_csv(cache_path, low_memory=False)
+    require_columns(
+        cache,
+        ["bundle_key", "event_any_finite_slippage", "event_all_finite_slippage", "gamma_event_min"],
+        label=str(cache_path),
+    )
+    cache = cache.drop_duplicates("bundle_key", keep="first").copy()
+    cache["bundle_key"] = cache["bundle_key"].astype(str)
+
+    restored = event_level.copy()
+    restored["bundle_key"] = restored["bundle_key"].astype(str)
+    cache_fields = [
+        "event_any_finite_slippage",
+        "event_all_finite_slippage",
+        "gamma_event_min",
+        "coverage_decision",
+        "mean_slippage_bps",
+        "median_slippage_bps",
+        "min_slippage_bps",
+        "max_slippage_bps",
+    ]
+    available = [field for field in cache_fields if field in cache.columns]
+    cache_keep = cache[["bundle_key", *available]].rename(
+        columns={field: f"{field}__cache" for field in available}
+    )
+    merged = restored.merge(cache_keep, on="bundle_key", how="left", validate="one_to_one")
+
+    cache_gamma = pd.to_numeric(merged.get("gamma_event_min__cache"), errors="coerce")
+    has_cache = np.isfinite(cache_gamma)
+    for bool_col in ["event_any_finite_slippage", "event_all_finite_slippage"]:
+        cache_col = f"{bool_col}__cache"
+        if cache_col in merged.columns:
+            cache_bool = merged[cache_col].fillna(False).astype(str).str.lower().str.strip().isin(
+                ["true", "1", "yes", "y"]
+            )
+            merged.loc[has_cache, bool_col] = cache_bool.loc[has_cache].to_numpy()
+    merged.loc[has_cache, "gamma_event_min"] = cache_gamma.loc[has_cache].to_numpy()
+
+    for bps_col in ["mean_slippage_bps", "median_slippage_bps", "min_slippage_bps", "max_slippage_bps"]:
+        cache_col = f"{bps_col}__cache"
+        if cache_col in merged.columns:
+            values = pd.to_numeric(merged[cache_col], errors="coerce")
+        else:
+            values = cache_gamma * 10_000.0
+        fill_mask = has_cache & np.isfinite(values)
+        merged.loc[fill_mask, bps_col] = values.loc[fill_mask].to_numpy()
+
+    any_finite = merged["event_any_finite_slippage"].fillna(False).astype(bool)
+    all_finite = merged["event_all_finite_slippage"].fillna(False).astype(bool)
+    victim_counts = pd.to_numeric(merged["victim_tx_count"], errors="coerce").fillna(0).astype(int)
+    restored_finite_counts = np.where(all_finite, victim_counts, np.where(any_finite, 1, 0))
+    count_mask = has_cache & any_finite
+    merged.loc[count_mask, "finite_slippage_tx_count"] = restored_finite_counts[count_mask]
+    current_decoded = pd.to_numeric(merged.loc[count_mask, "decoded_tx_count"], errors="coerce").fillna(0).astype(int)
+    merged.loc[count_mask, "decoded_tx_count"] = np.maximum(current_decoded, restored_finite_counts[count_mask])
+
+    if "coverage_decision__cache" in merged.columns:
+        merged.loc[has_cache, "coverage_decision"] = merged.loc[has_cache, "coverage_decision__cache"].fillna(
+            merged.loc[has_cache, "coverage_decision"]
+        )
+    else:
+        finite_share = pd.to_numeric(merged["finite_slippage_tx_count"], errors="coerce").fillna(0.0) / victim_counts.replace(0, np.nan)
+        merged.loc[has_cache, "coverage_decision"] = [
+            slippage_coverage_decision(value) for value in finite_share.loc[has_cache]
+        ]
+
+    drop_cols = [column for column in merged.columns if column.endswith("__cache")]
+    merged = merged.drop(columns=drop_cols)
+    merged = compute_event_gamma_fields(merged, sandwich_grid_n=sandwich_grid_n)
+    restored_count = int(has_cache.sum())
+    if restored_count:
+        print(f"Restored event-level decoded slippage for {restored_count:,} current events from {cache_path}")
+    return merged[OUTPUT_COLUMNS].copy()
+
+
 def build_slippage_event_level(
     victim_links: pd.DataFrame,
     decoder_input: pd.DataFrame,
@@ -805,6 +903,22 @@ def summarize_coverage(
         finite_unique_txs = set(
             strategy_status.loc[strategy_status["finite_slippage"], "victim_tx"].astype(str)
         )
+        if not finite_unique_txs and int(group["finite_slippage_tx_count"].sum()) > 0:
+            # Event-level restoration caches do not contain one row per decoded
+            # victim transaction.  Recover exact txs for all-finite events and a
+            # conservative one-tx lower bound for any-finite partial events.
+            for _, event_row in group.iterrows():
+                raw_txs = event_row.get("victim_txs", "")
+                txs = [tx.strip().lower() for tx in str(raw_txs).split(";") if tx.strip()]
+                if not txs:
+                    txs = parse_tx_list(raw_txs)
+                if not txs or not bool(event_row.get("event_any_finite_slippage", False)):
+                    continue
+                if bool(event_row.get("event_all_finite_slippage", False)):
+                    finite_unique_txs.update(txs)
+                else:
+                    finite_unique_txs.add(txs[0])
+            decoded_unique_txs = set(finite_unique_txs)
         # Use event-level finite counts for the event shares; use decoder input
         # for pre-RPC coverage of hash linkage to swap rows.
         finite_unique_coverage = (
@@ -998,6 +1112,11 @@ def main() -> None:
         slippage_status,
         sandwich_grid_n=args.sandwich_grid_n,
     )
+    event_level = apply_event_slippage_cache(
+        event_level,
+        args.event_slippage_cache,
+        sandwich_grid_n=args.sandwich_grid_n,
+    )
     summary = summarize_coverage(event_level, victim_links, decoder_input, slippage_status)
     expected_counts = {
         "Classical": int(sandwich["pattern_type"].eq("Classical").sum()),
@@ -1026,11 +1145,18 @@ def main() -> None:
         f"eps_max_classic={classic_error:.3e}, eps_max_jit={jit_error:.3e}"
     )
     if not args.slippage_csv.exists():
-        print(
-            "Decoder output not found; empirical slippage values were not used. "
-            "Rerun with --run-decoder to populate them; MEV_RPC_URLS/WEB3_PROVIDER_URI "
-            "or the shared public RPC defaults will be used."
-        )
+        if args.event_slippage_cache is not None:
+            print(
+                "Transaction-level decoder output not found; restored previously decoded "
+                "event-level slippage fields from the explicit cache above. Rerun with "
+                "--run-decoder to rebuild mev_out/section3_victim_slippage.csv from RPC."
+            )
+        else:
+            print(
+                "Decoder output not found; empirical slippage values were not used. "
+                "Rerun with --run-decoder to populate them; MEV_RPC_URLS/WEB3_PROVIDER_URI "
+                "or the shared public RPC defaults will be used."
+            )
 
 
 if __name__ == "__main__":

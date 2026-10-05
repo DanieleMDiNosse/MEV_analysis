@@ -1,17 +1,23 @@
 \contentsline {section}{Introduction}{2}{section*.3}%
-\contentsline {section}{\numberline {1}Blockchain Architectures and Transaction Handling}{3}{section.1}%
-\contentsline {subsection}{\numberline {1.1}Ethereum: Public Mempool, Private Order Flow, and PBS}{4}{subsection.1.1}%
-\contentsline {subsection}{\numberline {1.2}Solana: Leader Forwarding and Bundle Channels}{6}{subsection.1.2}%
-\contentsline {subsection}{\numberline {1.3}BNB Chain: Public Mempool with Restricted Builder Access}{7}{subsection.1.3}%
-\contentsline {subsection}{\numberline {1.4}Rollups: Private Sequencers and Explicit Ordering Auctions}{7}{subsection.1.4}%
-\contentsline {subsection}{\numberline {1.5}Cross-chain Execution: Fragmented Order Flow Across Domains}{7}{subsection.1.5}%
-\contentsline {subsection}{\numberline {1.6}DeFi compliance with European Regulation}{8}{subsection.1.6}%
-\contentsline {section}{\numberline {2}MEV strategies and traditional market analogues}{8}{section.2}%
-\contentsline {subsection}{\numberline {2.1}Flash loans as an execution primitive}{9}{subsection.2.1}%
-\contentsline {subsection}{\numberline {2.2}Back-running arbitrage}{9}{subsection.2.2}%
-\contentsline {subsection}{\numberline {2.3}Sandwich attacks}{10}{subsection.2.3}%
-\contentsline {subsection}{\numberline {2.4}Just-in-Time (JIT) liquidity}{10}{subsection.2.4}%
-\contentsline {subsection}{\numberline {2.5}Mixed JIT+sandwich bundles}{11}{subsection.2.5}%
-\contentsline {subsection}{\numberline {2.6}Empirical profit distributions}{11}{subsection.2.6}%
-\contentsline {section}{\numberline {3}Conclusion}{13}{section.3}%
-\contentsline {section}{Glossary of on-chain terms}{17}{section*.6}%
+\contentsline {section}{\numberline {1}Blockchain and Cryptoassets: A Primer for Non-Specialists}{4}{section.1}%
+\contentsline {subsection}{\numberline {1.1}From a ledger to a blockchain}{4}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Cryptoassets, addresses, and wallets}{5}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Smart contracts and decentralized finance}{5}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}How trading takes place on a decentralized exchange}{5}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}The path from a user instruction to settlement}{6}{subsection.1.5}%
+\contentsline {section}{\numberline {2}Blockchain Architectures and Transaction Handling}{7}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Ethereum: Public Mempool, Private Order Flow, and PBS}{7}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Solana: Leader Forwarding and Bundle Channels}{9}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}BNB Chain: Public Mempool with Restricted Builder Access}{10}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Rollups: Private Sequencers and Explicit Ordering Auctions}{10}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Cross-chain Execution: Fragmented Order Flow Across Domains}{10}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}DeFi compliance with European Regulation}{11}{subsection.2.6}%
+\contentsline {section}{\numberline {3}MEV strategies and traditional market analogues}{12}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Flash loans as an execution primitive}{12}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Back-running arbitrage}{12}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Sandwich attacks}{13}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Just-in-Time (JIT) liquidity}{13}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Mixed JIT+sandwich bundles}{14}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}Empirical profit distributions}{14}{subsection.3.6}%
+\contentsline {section}{\numberline {4}Conclusion}{17}{section.4}%
+\contentsline {section}{Glossary of on-chain terms}{21}{section*.6}%
