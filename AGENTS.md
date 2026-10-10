@@ -1,12 +1,11 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `scripts/`: runnable ETL/analysis scripts (data fetch, MEV detection, plotting).
-- `notebooks/`: exploratory work (e.g., `notebooks/mev_profit_analysis.ipynb`).
+- `scripts/`: runnable data-fetch, enrichment and MEV-detector scripts plus shared helpers.
 - `data/`: local datasets + checkpoints (git-ignored; see `data/README.md`).
   - `data/raw/`, `data/interim/`, `data/processed/`, `data/checkpoints/`
-- `mev_out/`: generated results (CSVs/plots; git-ignored). Curated snapshots for the report live in `docs/assets/`.
-- `docs/`: GitHub Pages report (`docs/index.md`) + asset builder (`docs/scripts/build_report_assets.py`).
+- `mev_out/`: local generated results (CSVs/plots; git-ignored); preserve manuscript snapshots.
+- `docs/`: historical rerun/provenance note; its retired-analysis commands are not a current workflow.
 - `paper/`: LaTeX sources; build artifacts are ignored. Follow `paper/AGENTS.md` for paper-specific edits.
 
 ## Build, Test, and Development Commands
@@ -17,21 +16,21 @@ This repo is script-first (not a packaged library). Prefer the conda env `main`:
 conda run -n main python -m pytest
 
 # quick syntax/smoke check
-conda run -n main python -m py_compile scripts/*.py docs/scripts/build_report_assets.py
-
-# regenerate small Pages-friendly tables under docs/assets/
-conda run -n main python docs/scripts/build_report_assets.py
+conda run -n main python -m py_compile scripts/*.py scripts/mev_pipeline/*.py
 ```
 
 Typical workflow:
 
 ```bash
 conda run -n main python scripts/data_fetch.py
-conda run -n main python scripts/mev_collect.py --in data/raw/univ3_<POOL>.csv --outdir mev_out --fee_bps 5
-conda run -n main python scripts/section3_empirical_simple.py --in-jit mev_out/jit_cycles_tidy_5.csv --in-sand mev_out/sandwich_attacks_tidy_5.csv
+conda run -n main python scripts/mev_collect.py --in data/raw/univ3_<POOL>.csv --outdir mev_out/new_run --fee-bps 5
 ```
 
 ## Coding Style & Naming Conventions
+Use explicit dataset and fresh output/checkpoint paths when reproducing results;
+do not overwrite existing manuscript snapshots. See README for the current
+pipeline and unresolved figure-generation/filter-provenance checks.
+
 - Python: 4-space indentation, PEP8-ish, optimize for clarity/reproducibility.
 - Add type hints for new/modified functions; add docstrings for “public” helpers (Summary/Parameters/Returns/Notes).
 - Use `pathlib.Path` + repo-relative paths (avoid `/home/...` hard-coding).

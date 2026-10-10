@@ -3,10 +3,28 @@
 ## Scope and status
 
 - Audited branch: `cleanup/leftovers`; baseline commit: `cd5652c78145ef503109985371d93dd4ae83c190`.
-- Git working tree was clean at the start of the audit. This document proposes removals; no files have been deleted and no new commit has been made.
+- Git working tree was clean at the start of the audit. The original candidate inventory below is preserved for traceability; execution status is recorded in the next section.
 - Target deliverable: `paper/mev_review_humanized_corrected.tex`. Website and slides are treated as outside scope, not as scientifically invalid.
 - Inventory: 111 tracked files; 65 primary removal candidates; 9 conditional candidates; 37 protected tracked files. These sets are disjoint and exhaustive for the audited tracked inventory.
 - Confidence refers to relevance to the current manuscript, not proof that an artifact has no historical or independent research value.
+
+## Cleanup execution
+
+- Checkpoint committed BEFORE deletion: `0f2bd9eefbdd2238abda529748e564d486158466` (`chore: checkpoint before manuscript-centred cleanup`). All 65 selected files were verified byte-for-byte against that commit before removal.
+- Completed: exactly the 65 tracked paths in section A were removed. Its original checkboxes are an audit inventory, not outstanding tasks. No paths from sections B, D or E were removed.
+- All retained research code, manuscript source, bibliography and included figure PDFs are unchanged. Local `data/` and `mev_out/` file inventories, sizes and modification times are unchanged.
+- README and root/paper AGENTS instructions were updated for the reduced repository. The retained historical rerun note is explicitly identified as historical, not a current executable workflow.
+- Verification used a scratch copy of the reduced tree: 58 tests passed; Python compilation and data-fetch/collector `--help` checks passed using the `main` environment's Python 3.11 interpreter directly. The `conda run` wrapper failed activation and was not used to establish passing results.
+- Full `latexmk` build passed. The final LaTeX log has no missing assets, unresolved citations/references or LaTeX errors; both retained figures were loaded. Layout warnings remain (3 overfull and 16 underfull boxes); the manuscript source was not changed.
+- Static import/reference review and Git whitespace checks passed. Exact deletions were checked against section A; conditional paths and ignored scientific data remain protected.
+
+To recover one deleted file without reverting the whole cleanup:
+
+```bash
+git restore --source=0f2bd9eefbdd2238abda529748e564d486158466 -- path/to/file
+```
+
+This recovers committed files only. Ignored datasets/outputs were not committed or deleted.
 
 ## What the manuscript actually uses
 

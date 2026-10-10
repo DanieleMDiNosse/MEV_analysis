@@ -62,13 +62,13 @@ For nontrivial edits, use this sequence:
 After modifying LaTeX source, prefer checking that the document still builds.
 
 If needed, use a conservative compile command such as:
-- `latexmk -pdf mev_corrected.tex`
+- `latexmk -pdf -interaction=nonstopmode -halt-on-error mev_review_humanized_corrected.tex` (from `paper/`)
 
 If build artifacts change, do not treat them as source edits.
 
 ## File awareness
 Important paper files include:
-- `mev_corrected.tex`
+- `mev_review_humanized_corrected.tex`
 - `bibliography.bib`
 - figures under `figures_st_app/`
 
