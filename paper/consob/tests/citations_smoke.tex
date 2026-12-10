@@ -1,0 +1,27 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fix-cm}
+\usepackage[top=2.4cm,bottom=2.4cm,left=2.4cm,textwidth=13.05cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{PT Sans}
+\usepackage[backend=biber,style=consob/style/consob,natbib=true,giveninits=true,maxcitenames=1,mincitenames=1,maxbibnames=999,uniquelist=false,uniquename=false]{biblatex}
+\addbibresource{consob/tests/citations_fixture.bib}
+\addbibresource{bibliography.bib}
+\let\cite\parencite
+\begin{document}
+\section*{Synthetic citation regression (test-only)}
+Single: \citet{testSingleA}; \citet{testSingleB}.
+
+Two: \citet{testTwo}. Three: \citet{testThree}.
+
+Multicite: \citep{testSingleA,testTwo,testThree}.
+
+Same year: \citep{testSingleA,testSingleB}.
+
+Legacy cite: \cite{testTwo}. Prenote/postnote: \citep[see][p.~21]{testTwo}.
+
+\nocite{testEditor}
+\printbibliography[segment=0,title={Synthetic bibliography and cited migration records}]
+\newrefsection[bibliography.bib]
+\nocite{*}
+\printbibliography[title={Migrated manuscript bibliography (source reconciliation)}]
+\end{document}

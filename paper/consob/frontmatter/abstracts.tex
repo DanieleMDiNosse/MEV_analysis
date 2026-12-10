@@ -1,0 +1,29 @@
+\begin{flushright}
+{\fontsize{22}{28}\selectfont\color{consobgray}\PaperTitleIT\par}
+{\fontsize{14}{28}\selectfont\itshape\color{consoblightgray}\PaperAuthors\par}
+\vspace{1cm}
+{\consobserif\fontsize{32}{38}\selectfont\color{consoborange}Sintesi del lavoro\par}
+\end{flushright}
+\noindent\EditorialPending\par
+% Do not apply English automatic hyphenation to Italian prose.
+% Italian patterns are absent from the local TeX installation.
+{\hyphenpenalty=10000\emergencystretch=3em
+\input{consob/content/sintesi_it}\par}
+\vspace{12pt}
+{\consobnotefont\noindent\PaperAffiliations\par}
+\clearpage
+\begin{flushright}
+{\fontsize{22}{28}\selectfont\color{consobgray}\consobnohyphens\PaperTitleEN\par}
+{\fontsize{14}{28}\selectfont\itshape\color{consoblightgray}\PaperAuthors\par}
+\vspace{.7cm}
+{\consobserif\fontsize{32}{38}\selectfont\color{consoborange}Abstract\par}
+\end{flushright}
+\input{consob/content/abstract_en}\par
+\vspace{12pt}
+{\fontsize{8}{10}\selectfont\setlength{\parindent}{0pt}\setlength{\parskip}{3pt}
+\noindent JEL Classifications: \PaperJEL\par
+\noindent Keywords: \PaperKeywords\par}
+{\consobnotefont\noindent\PaperAffiliations\par
+Corresponding author: Daniele Maria Di Nosse; \texttt{daniele.dinosse@sns.it}.\par
+[DISCLAIMER E RINGRAZIAMENTI DA CONFERMARE]\par}
+\clearpage

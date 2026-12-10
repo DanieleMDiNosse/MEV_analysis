@@ -1,0 +1,69 @@
+\ProvidesFile{consob.bbx}[2026/10/10 Local CONSOB bibliography adaptation]
+\RequireBibliographyStyle{authoryear}
+\RequirePackage{fontspec}
+% Installed Narrow family has no italic shapes: explicit synthetic slant,
+% pending editorial approval rather than silent font substitution.
+\newfontfamily\consobbibfamily{PT Sans Narrow}[ItalicFont={PT Sans Narrow},ItalicFeatures={FakeSlant=0.2},BoldItalicFont={PT Sans Narrow Bold},BoldItalicFeatures={FakeSlant=0.2}]
+\ExecuteBibliographyOptions{giveninits=true,maxbibnames=999,dashed=false,sorting=nyt}
+\renewcommand*{\bibfont}{\consobbibfamily\fontsize{11}{12.1}\selectfont\raggedright}
+\setlength{\bibhang}{1cm}
+\setlength{\bibitemsep}{3pt}
+\setlength{\bibnamesep}{0pt}
+\renewcommand*{\newunitpunct}{\addcomma\space}
+\renewcommand*{\bibinitdelim}{}
+\renewcommand*{\bibinitperiod}{\adddot}
+\DeclareNameAlias{author}{family-given}
+\DeclareNameAlias{editor}{family-given}
+\DeclareNameAlias{sortname}{family-given}
+\DeclareDelimFormat[bib]{multinamedelim}{\addcomma\space}
+\DeclareDelimFormat[bib]{finalnamedelim}{\addcomma\space}
+\DeclareDelimFormat[bib]{revsdnamepunct}{\addcomma}
+\DeclareFieldFormat{title}{#1}
+\DeclareFieldFormat[article,book,incollection,misc,report,thesis]{title}{#1}
+\DeclareFieldFormat{booktitle}{#1}
+\DeclareFieldFormat{journaltitle}{\mkbibemph{#1}}
+\DeclareFieldFormat{series}{\mkbibemph{#1}}
+\DeclareListFormat{publisher}{\mkbibemph{#1}\ifnumless{\value{listcount}}{\value{liststop}}{\addcomma\space}{}}
+\DeclareListFormat{institution}{\mkbibemph{#1}\ifnumless{\value{listcount}}{\value{liststop}}{\addcomma\space}{}}
+\DeclareFieldFormat{howpublished}{\mkbibemph{#1}}
+\DeclareFieldFormat{volume}{#1}
+\DeclareFieldFormat{number}{#1}
+\DeclareFieldFormat{pages}{#1}
+\newbibmacro*{consob:namesdate}{%
+  \ifnameundef{author}
+    {\ifnameundef{editor}{\printfield{label}}{\printnames{editor}\setunit{\addspace}\printtext{(a cura di)}}}
+    {\printnames{author}}%
+  \setunit{\addspace}\printtext[parens]{\printlabeldateextra}}
+\newbibmacro*{consob:container}{%
+  \iffieldundef{booktitle}{}{%
+    \printtext{in}\setunit{\addspace}%
+    \ifnameundef{editor}{}{\printnames{editor}\setunit{\addspace}\printtext{(a cura di)}\newunit}%
+    \printfield{booktitle}\newunit}%
+  \printfield{journaltitle}\newunit
+  \printfield{series}\newunit
+  \printlist{publisher}\newunit
+  \printlist{institution}\newunit
+  \iflistundef{location}{}{\setunit{}\printtext{,\space}\setunit{}\printlist{location}}\newunit
+  \printfield{howpublished}}
+\newbibmacro*{consob:details}{%
+  \printfield{type}\newunit
+  \printfield{volume}%
+  \iffieldundef{number}{}{\iffieldundef{volume}{\newunit\printfield{number}}{\printtext[parens]{\printfield{number}}}}%
+  \newunit\printfield{pages}\newunit
+  \printfield{note}\newunit
+  \usebibmacro{doi+eprint+url}}
+\DeclareBibliographyDriver{consob}{%
+  \usebibmacro{bibindex}\usebibmacro{begentry}%
+  \usebibmacro{consob:namesdate}\newunit
+  \printfield{title}\newunit
+  \usebibmacro{consob:container}\newunit
+  \usebibmacro{consob:details}%
+  \usebibmacro{finentry}}
+\DeclareBibliographyAlias{article}{consob}
+\DeclareBibliographyAlias{book}{consob}
+\DeclareBibliographyAlias{incollection}{consob}
+\DeclareBibliographyAlias{inproceedings}{consob}
+\DeclareBibliographyAlias{misc}{consob}
+\DeclareBibliographyAlias{report}{consob}
+\DeclareBibliographyAlias{thesis}{consob}
+\endinput

@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Il valore estraibile nei mercati delle cripto-attività (MEV) — Presentazione interna CONSOB</title>
+  <link rel="stylesheet" href="vendor/reveal/reset.css" />
+  <link rel="stylesheet" href="vendor/reveal/reveal.css" />
+  <link rel="stylesheet" href="css/consob-theme.css" />
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- =================================================================
+           SLIDE 1 — COPERTINA
+           ================================================================= -->
+      <section id="slide-1" class="cover-slide">
+        <div class="cover-stripe"></div>
+        <div class="cover-main">
+          <div class="cover-top">
+            <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="cover-logo" />
+            <div class="cover-badge">Presentazione interna &middot; Quaderni FinTech n. 20</div>
+          </div>
+
+          <div class="cover-center">
+            <h1 class="cover-title">Il valore estraibile nei mercati delle cripto-attivit&agrave;</h1>
+            <p class="cover-subtitle">Infrastrutture, gestione delle operazioni e strategie di negoziazione (MEV)</p>
+            <div class="cover-thesis">
+              Leggere il <strong>Maximal Extractable Value (MEV)</strong> non come una curiosit&agrave; tecnologica, ma come un problema di <strong>microstruttura di mercato</strong>, <strong>qualit&agrave; dell&rsquo;esecuzione</strong> e <strong>allocazione delle responsabilit&agrave;</strong> rilevante per la vigilanza.
+            </div>
+          </div>
+
+          <div class="cover-bottom">
+            <div class="cover-authors">
+              <strong>Daniele Maria Di Nosse</strong> &mdash; Scuola Normale Superiore<br />
+              <strong>Antonio Russo</strong> &mdash; CONSOB
+            </div>
+            <div class="cover-meta">
+              Basato sul Quaderno FinTech CONSOB n. 20<br />
+              Novembre 2026
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 2 — PERCHÉ ORA: MiCAR E IL PONTE TRA CASP E DeFi
+           ================================================================= -->
+      <section id="slide-2">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">01 &middot; Perch&eacute; ora</div>
+            <h2 class="slide-title">MiCAR &egrave; in vigore, ma il mercato non si ferma ai CASP</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-3" style="flex: 1; align-items: stretch;">
+            <div class="card accent-blue">
+              <span class="card-tag tag-blue">1. Il quadro oggi</span>
+              <h3>MiCAR e il perimetro dei CASP</h3>
+              <ul class="clean-list">
+                <li>Il Reg. (UE) 2023/1114 (<strong>MiCAR</strong>) &egrave; pienamente applicabile ed &egrave; costruito attorno a <strong>soggetti identificabili</strong>: emittenti, offerenti e <strong>CASP</strong>.</li>
+                <li>I servizi prestati in modo <em>&laquo;pienamente decentralizzato senza alcun intermediario&raquo;</em> esulano dal perimetro diretto del Regolamento.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-orange fragment fade-up">
+              <span class="card-tag tag-orange">2. La realt&agrave; di mercato</span>
+              <h3>Accanto ai CASP c&rsquo;&egrave; la DeFi</h3>
+              <ul class="clean-list">
+                <li>Il mercato cripto &egrave; un <strong>ecosistema interconnesso</strong>: prezzi, liquidit&agrave; e flussi circolano continuamente tra CEX e DEX.</li>
+                <li><strong>Molti CASP operano anche in DeFi</strong>: exchange, wallet con swap integrati, aggregatori, custodi e piattaforme ibride instradano ordini verso pool decentralizzate.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-green fragment fade-up">
+              <span class="card-tag tag-green">3. Il ponte normativo</span>
+              <h3>MiCA Q&amp;A 2711 e Art. 78(5)</h3>
+              <ul class="clean-list">
+                <li>Per l&rsquo;<strong>Art. 78(5) MiCAR</strong>, &laquo;piattaforma di negoziazione&raquo; significa solo piattaforma <strong>autorizzata</strong> ai sensi di MiCAR.</li>
+                <li>Eseguire un ordine su un DEX equivale quindi a eseguire <strong>fuori da una piattaforma di negoziazione</strong>: scattano informativa specifica, consenso esplicito e obblighi di <strong>best execution</strong>.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="takeaway-bar dark fragment fade-in">
+            <strong>Principio chiave:</strong> gli obblighi MiCAR <strong>seguono l&rsquo;ordine, non l&rsquo;etichetta della sede di esecuzione</strong>. Comprendere il funzionamento della DeFi e dei DEX &egrave; necessario anche per vigilare efficacemente sui CASP.
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">2 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 3 — DIMENSIONE DEL MERCATO: CEX E CRESCITA DEX
+           ================================================================= -->
+      <section id="slide-3">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">01 &middot; Perch&eacute; ora</div>
+            <h2 class="slide-title">Dimensione del mercato: accanto ai CEX cresce la quota DeFi</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-2" style="flex: 1; align-items: stretch;">
+            <!-- Left Chart: TokenInsight 2025 -->
+            <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <span class="card-tag tag-blue">Volumi complessivi 2025 (Spot + Derivati)</span>
+                <h3 style="margin-bottom: 4px;">104,2 trilioni USD sui mercati cripto</h3>
+                <p style="font-size: 14.5px; color: var(--consob-muted); margin-bottom: 8px;">Fonte: TokenInsight 2025 &mdash; volumi trimestrali (USD trilioni) e quote medie di sede.</p>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 540 245" aria-label="Volumi trimestrali 2025 e quota CEX vs DEX">
+                  <!-- Grid lines -->
+                  <line x1="52" y1="30" x2="310" y2="30" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="52" y1="70" x2="310" y2="70" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="52" y1="110" x2="310" y2="110" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="52" y1="150" x2="310" y2="150" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="52" y1="190" x2="310" y2="190" stroke="#1E293B" stroke-width="1.5" />
+
+                  <!-- Y ticks left -->
+                  <text x="44" y="194" text-anchor="end" font-size="12" fill="#5B6775">0</text>
+                  <text x="44" y="154" text-anchor="end" font-size="12" fill="#5B6775">10</text>
+                  <text x="44" y="114" text-anchor="end" font-size="12" fill="#5B6775">20</text>
+                  <text x="44" y="74" text-anchor="end" font-size="12" fill="#5B6775">30</text>
+                  <text x="14" y="112" text-anchor="middle" font-size="12" fill="#455F7B" transform="rotate(-90 14 112)">USD trilioni</text>
+
+                  <!-- Bars Q1-Q4 (scale: 4px per trillion, y=190 base) -->
+                  <rect x="68" y="96" width="42" height="94" rx="2" fill="#1D2D51" />
+                  <text x="89" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#1D2D51">23,5</text>
+                  <text x="89" y="210" text-anchor="middle" font-size="13" fill="#1E293B">Q1</text>
+
+                  <rect x="130" y="99.6" width="42" height="90.4" rx="2" fill="#1D2D51" />
+                  <text x="151" y="91.6" text-anchor="middle" font-size="13" font-weight="700" fill="#1D2D51">22,6</text>
+                  <text x="151" y="210" text-anchor="middle" font-size="13" fill="#1E293B">Q2</text>
+
+                  <rect x="192" y="70" width="42" height="120" rx="2" fill="#00437A" />
+                  <text x="213" y="62" text-anchor="middle" font-size="13" font-weight="700" fill="#00437A">30,0</text>
+                  <text x="213" y="210" text-anchor="middle" font-size="13" fill="#1E293B">Q3</text>
+
+                  <rect x="254" y="77.6" width="42" height="112.4" rx="2" fill="#00437A" />
+                  <text x="275" y="69.6" text-anchor="middle" font-size="13" font-weight="700" fill="#00437A">28,1</text>
+                  <text x="275" y="210" text-anchor="middle" font-size="13" fill="#1E293B">Q4</text>
+
+                  <!-- Divider -->
+                  <line x1="334" y1="26" x2="334" y2="218" stroke="#D5DFEA" stroke-width="1" />
+
+                  <!-- Right subchart: CEX vs DEX share (scale 1.6px per %) -->
+                  <text x="438" y="20" text-anchor="middle" font-size="13" font-weight="700" fill="#455F7B">Quota media 2025</text>
+                  <line x1="364" y1="190" x2="515" y2="190" stroke="#1E293B" stroke-width="1.5" />
+
+                  <rect x="382" y="43.3" width="46" height="146.7" rx="2" fill="#909BA6" />
+                  <text x="405" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">91,67%</text>
+                  <text x="405" y="210" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">CEX</text>
+
+                  <rect x="454" y="176.7" width="46" height="13.3" rx="2" fill="#E57200" />
+                  <text x="477" y="168" text-anchor="middle" font-size="13" font-weight="700" fill="#E57200">8,33%</text>
+                  <text x="477" y="210" text-anchor="middle" font-size="13" font-weight="700" fill="#E57200">DEX</text>
+
+                  <text x="438" y="236" text-anchor="middle" font-size="12" fill="#5B6775">(picchi &gt;25% nei derivati a fine 2025)</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Right Chart: CoinGecko Spot DEX -->
+            <div class="card fragment fade-up" style="display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <span class="card-tag tag-orange">Mercato spot (CoinGecko 2024&ndash;Q3 2026)</span>
+                <h3 style="margin-bottom: 4px;">Volumi DEX raddoppiati; rapporto DEX/CEX al 23,8%</h3>
+                <p style="font-size: 14.5px; color: var(--consob-muted); margin-bottom: 8px;">Barre: volumi top spot DEX (USD tn). Linea rossa: rapporto DEX/CEX (%).</p>
+              </div>
+              <div class="svg-box">
+                <svg viewBox="0 0 540 252" aria-label="Attività spot DEX e rapporto DEX su CEX fino al Q3 2026">
+                  <!-- Grid -->
+                  <line x1="56" y1="30" x2="474" y2="30" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="56" y1="70" x2="474" y2="70" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="56" y1="110" x2="474" y2="110" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="56" y1="150" x2="474" y2="150" stroke="#D9E2EC" stroke-dasharray="4 3" />
+                  <line x1="56" y1="190" x2="474" y2="190" stroke="#1E293B" stroke-width="1.5" />
+
+                  <!-- Left axis: 0 to 4.0 tn (40px per 1 tn) -->
+                  <text x="48" y="194" text-anchor="end" font-size="12" fill="#5B6775">0</text>
+                  <text x="48" y="154" text-anchor="end" font-size="12" fill="#5B6775">1</text>
+                  <text x="48" y="114" text-anchor="end" font-size="12" fill="#5B6775">2</text>
+                  <text x="48" y="74" text-anchor="end" font-size="12" fill="#5B6775">3</text>
+                  <text x="48" y="34" text-anchor="end" font-size="12" fill="#5B6775">4</text>
+                  <text x="15" y="112" text-anchor="middle" font-size="12" fill="#455F7B" transform="rotate(-90 15 112)">Volume DEX (USD tn)</text>
+
+                  <!-- Right axis: 0% to 30% (160px / 30 = 5.333px per %) -->
+                  <text x="482" y="194" text-anchor="start" font-size="12" fill="#990033">0%</text>
+                  <text x="482" y="137" text-anchor="start" font-size="12" fill="#990033">10%</text>
+                  <text x="482" y="83" text-anchor="start" font-size="12" fill="#990033">20%</text>
+                  <text x="482" y="34" text-anchor="start" font-size="12" fill="#990033">30%</text>
+                  <text x="524" y="112" text-anchor="middle" font-size="12" fill="#990033" transform="rotate(90 524 112)">Rapporto DEX/CEX</text>
+
+                  <!-- Vertical separator before quarterly figure -->
+                  <line x1="336" y1="16" x2="336" y2="215" stroke="#B6C3D1" stroke-width="1.2" stroke-dasharray="5 4" />
+                  <text x="342" y="23" font-size="11.5" fill="#5B6775">Ultimo trim. chiuso*</text>
+
+                  <!-- Bars: 2024=1.8 (72px), 2025=3.6 (144px), Q3-2026=0.393 (15.7px) -->
+                  <rect x="106" y="118" width="54" height="72" rx="2" fill="#909BA6" />
+                  <text x="133" y="110" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">1,8 tn</text>
+                  <text x="133" y="210" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">2024</text>
+
+                  <rect x="236" y="46" width="54" height="144" rx="2" fill="#909BA6" />
+                  <text x="263" y="39" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">3,6 tn</text>
+                  <text x="263" y="210" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">2025</text>
+
+                  <rect x="378" y="174.3" width="54" height="15.7" rx="2" fill="#B5BFC9" />
+                  <text x="405" y="167" text-anchor="middle" font-size="12.5" font-weight="700" fill="#455F7B">0,393 tn</text>
+                  <text x="405" y="210" text-anchor="middle" font-size="13" font-weight="700" fill="#1E293B">Q3 2026</text>
+
+                  <!-- Line: 10.3% -> y=135.1; 19.3% -> y=87.1; 23.8% -> y=63.1 -->
+                  <polyline points="133,135.1 263,87.1 405,63.1" fill="none" stroke="#990033" stroke-width="3" />
+                  <circle cx="133" cy="135.1" r="5.5" fill="#FFFFFF" stroke="#990033" stroke-width="2.5" />
+                  <text x="133" y="155" text-anchor="middle" font-size="13.5" font-weight="700" fill="#990033">10,3%</text>
+
+                  <circle cx="263" cy="87.1" r="5.5" fill="#FFFFFF" stroke="#990033" stroke-width="2.5" />
+                  <text x="296" y="106" text-anchor="start" font-size="13.5" font-weight="700" fill="#990033">19,3%</text>
+
+                  <circle cx="405" cy="63.1" r="5.5" fill="#FFFFFF" stroke="#990033" stroke-width="2.5" />
+                  <text x="405" y="50" text-anchor="middle" font-size="13.5" font-weight="700" fill="#990033">23,8%</text>
+
+                  <text x="270" y="232" text-anchor="middle" font-size="11.2" fill="#5B6775">*Q3 2026 non confrontabile con i totali annui (top 10 CEX: 1,65 tn; top 10 DEX: 393,1 mld).</text>
+                  <text x="270" y="247" text-anchor="middle" font-size="11.2" fill="#5B6775">Q4 2026 in corso: a nov. 2026 il rapporto mensile DEX/CEX resta ~21% (The Block).</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="takeaway-bar fragment fade-in">
+            <strong>Ecosistema in consolidamento:</strong> il <em>Total Value Locked</em> DeFi (stock depositato nei protocolli, non volume) ha raggiunto <strong>94,1 mld USD</strong> a fine Q3 2026 (CoinGecko) e si attesta a <strong>60,4 mld USD</strong> al <strong>9 dic. 2026</strong> (DefiLlama). Con volumi e liquidit&agrave; di questa scala, le regole di esecuzione on-chain sono economicamente rilevanti.
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">3 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 4 — COS'È IL MEV E DUE ASIMMETRIE CHIAVE
+           ================================================================= -->
+      <section id="slide-4">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">01 &middot; Perch&eacute; ora</div>
+            <h2 class="slide-title">Cos&rsquo;&egrave; il MEV e perch&eacute; incide su best execution e integrit&agrave;</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="card surface left-blue" style="padding: 14px 20px;">
+            <p style="font-size: 18px; margin: 0;">
+              <strong>Maximal Extractable Value (MEV)</strong>: il valore economico che pu&ograve; essere catturato controllando l&rsquo;<strong>inclusione</strong>, l&rsquo;<strong>ordinamento</strong> o l&rsquo;<strong>esecuzione selettiva</strong> delle operazioni su blockchain prima della <strong>validazione ed inserimento nel registro della blockchain</strong>.
+            </p>
+          </div>
+
+          <div class="grid-2" style="flex: 1; align-items: stretch;">
+            <div class="card accent-orange fragment fade-up">
+              <span class="card-tag tag-orange">Asimmetria 1</span>
+              <h3>Asimmetria informativa</h3>
+              <ul class="clean-list">
+                <li>Alcuni attori possono <strong>osservare l&rsquo;intenzione di scambio</strong> prima che l&rsquo;operazione venga validata e inserita sul registro.</li>
+                <li><strong>Differenza rispetto al front-running classico</strong>: il segnale non proviene solo da ordini riservati affidati a un intermediario, ma anche da <em>mempool</em> pubblica, canali privati, <em>builder</em>, <em>sequencer</em> o oracoli (ESMA 2025).</li>
+              </ul>
+            </div>
+
+            <div class="card accent-blue fragment fade-up">
+              <span class="card-tag tag-blue">Asimmetria 2</span>
+              <h3>Asimmetria di potere</h3>
+              <ul class="clean-list">
+                <li>Alcuni attori esercitano un <strong>diritto privilegiato sull&rsquo;esecuzione</strong>: decidono quali operazioni includere, in quale sequenza, come raggrupparle (<em>bundling</em>) o se ritardarle.</li>
+                <li>La combinazione di visibilit&agrave; anticipata e potere di sequenziamento trasforma l&rsquo;ordine di esecuzione in un <strong>asset economicamente contendibile</strong>.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="takeaway-bar orange fragment fade-in">
+            <strong>Domanda guida per la vigilanza:</strong> non tutto il MEV &egrave; dannoso (es. arbitraggio vs <em>sandwich</em>), ma quando un CASP indirizza ordini verso liquidit&agrave; DeFi occorre chiedersi: <em>chi osserva l&rsquo;ordine, chi ne decide la sequenza e chi risponde dell&rsquo;esecuzione?</em>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">4 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 5 — PRIMER (1/3): BLOCKCHAIN, WALLET, SMART CONTRACT
+           ================================================================= -->
+      <section id="slide-5">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">02 &middot; Primer essenziale</div>
+            <h2 class="slide-title">Tradurre la blockchain in categorie economiche e giuridiche</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-2" style="flex: 1; gap: 15px;">
+            <div class="card left-blue">
+              <span class="card-tag tag-blue">Infrastruttura</span>
+              <h3>Blockchain = registro condiviso</h3>
+              <p>Svolge funzioni analoghe a un <strong>CSD o sistema di regolamento</strong>, ma le copie sono tenute da pi&ugrave; nodi coordinati da un protocollo di <em>consenso</em>.</p>
+              <p style="color: var(--consob-muted); font-size: 15px;">Il consenso attesta validit&agrave; tecnica e sequenza &mdash; <strong>non</strong> equit&agrave; economica, conformit&agrave; legale o veridicit&agrave; di riserve off-chain.</p>
+            </div>
+
+            <div class="card left-orange">
+              <span class="card-tag tag-orange">Accesso e identit&agrave;</span>
+              <h3>Wallet = credenziali (non &laquo;borsellino&raquo;)</h3>
+              <p>Come la <strong>password dell&rsquo;home banking</strong>: gli asset restano sul registro; il wallet gestisce le chiavi per firmare le istruzioni (<em>custodial</em> vs <em>self-hosted</em>).</p>
+              <p style="color: var(--consob-muted); font-size: 15px;"><strong>Pseudonimia &ne; anonimato</strong>: gli indirizzi sono pubblici, ma l&rsquo;attribuzione richiede dati di intermediari o analisi dedicate.</p>
+            </div>
+
+            <div class="card left-green">
+              <span class="card-tag tag-green">Esecuzione</span>
+              <h3>Smart contract = codice auto-eseguibile</h3>
+              <p>Come un <strong>distributore automatico</strong>: verifica condizioni predefinite e aggiorna il registro senza back-office umano (<em>&laquo;contract&raquo;</em> &ne; contratto giuridico).</p>
+              <p style="color: var(--consob-muted); font-size: 15px;">Permette <strong>esecuzione atomica</strong> (&laquo;tutto o niente&raquo;) e <strong>composabilit&agrave;</strong> di pi&ugrave; servizi in un&rsquo;unica transazione.</p>
+            </div>
+
+            <div class="card left-red">
+              <span class="card-tag tag-red">Criterio di analisi</span>
+              <h3>&laquo;Decentralizzato&raquo; non &egrave; binario</h3>
+              <p>Un protocollo autonomo nel codice pu&ograve; dipendere da team di sviluppo, siti web, wallet, router, oracoli di prezzo o <em>sequencer</em> concentrati.</p>
+              <p style="color: var(--consob-muted); font-size: 15px;">L&rsquo;allocazione del controllo va verificata <strong>funzione per funzione</strong>, non dedotta dall&rsquo;etichetta del protocollo.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">5 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 6 — PRIMER (2/3): AMM E PERCHÉ CONTA LA SEQUENZA
+           ================================================================= -->
+      <section id="slide-6">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">02 &middot; Primer essenziale</div>
+            <h2 class="slide-title">Come si negozia su un DEX (AMM) e perch&eacute; conta l&rsquo;ordine</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-2-wide-right" style="flex: 1; align-items: stretch;">
+            <div class="card surface" style="display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <span class="card-tag tag-blue">Meccanismo di scambio</span>
+                <h3>Dall&rsquo;order book alla pool di liquidit&agrave;</h3>
+                <ul class="clean-list" style="margin-top: 8px;">
+                  <li>Su un <strong>CEX</strong> l&rsquo;operatore abbina compratori e venditori in un book interno; su un <strong>DEX-AMM</strong> si scambia direttamente contro una <strong>pool di due token</strong> gestita da una formula matematica.</li>
+                  <li>I <strong>Liquidity Provider (LP)</strong> depositano i token nella pool e incassano le commissioni di scambio.</li>
+                  <li><strong>Analogia del titolo sottile</strong>: pi&ugrave; lo <em>swap</em> &egrave; grande rispetto alla liquidit&agrave; disponibile, maggiore &egrave; il <strong>price impact</strong>.</li>
+                  <li>L&rsquo;utente fissa una soglia di <strong>slippage</strong>: se il prezzo peggiora oltre quel limite, lo scambio si annulla.</li>
+                </ul>
+              </div>
+              <div class="takeaway-bar orange" style="margin-top: 12px; padding: 10px 14px; font-size: 15.5px;">
+                <strong>Conseguenza decisiva:</strong> ogni scambio modifica le riserve della pool per l&rsquo;operazione successiva &rarr; <strong>l&rsquo;ordine di esecuzione cambia il prezzo.</strong>
+              </div>
+            </div>
+
+            <!-- Animated SVG AMM diagram -->
+            <div class="card" style="display: flex; flex-direction: column; justify-content: center;">
+              <div class="svg-box">
+                <svg viewBox="0 0 640 440" aria-label="Funzionamento AMM e impatto della sequenza degli ordini">
+                  <defs>
+                    <marker id="arr-amm-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#455F7B" />
+                    </marker>
+                    <marker id="arr-amm-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#E57200" />
+                    </marker>
+                    <marker id="arr-amm-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#990033" />
+                    </marker>
+                  </defs>
+
+                  <!-- Top section: Standard AMM flow (fig:primer_amm_trade) -->
+                  <text x="16" y="24" font-size="14" font-weight="700" fill="#00437A">A. Struttura di uno scambio AMM</text>
+
+                  <rect x="16" y="42" width="166" height="58" rx="6" fill="#FEF4E5" stroke="#F39200" stroke-width="1.6" />
+                  <text x="99" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="#1E293B">Liquidity provider</text>
+                  <text x="99" y="86" text-anchor="middle" font-size="13" fill="#5B6775">deposita due token</text>
+
+                  <rect x="16" y="126" width="166" height="58" rx="6" fill="#FEF4E5" stroke="#F39200" stroke-width="1.6" />
+                  <text x="99" y="151" text-anchor="middle" font-size="14" font-weight="700" fill="#1E293B">Trader</text>
+                  <text x="99" y="170" text-anchor="middle" font-size="13" fill="#5B6775">invia uno swap</text>
+
+                  <rect x="234" y="76" width="172" height="72" rx="8" fill="#EFF4FF" stroke="#00437A" stroke-width="2" />
+                  <text x="320" y="106" text-anchor="middle" font-size="15" font-weight="700" fill="#00437A">Liquidity pool</text>
+                  <text x="320" y="127" text-anchor="middle" font-size="13" fill="#455F7B">regola di prezzo AMM</text>
+
+                  <rect x="458" y="42" width="166" height="58" rx="6" fill="#E5F0EB" stroke="#00663A" stroke-width="1.6" />
+                  <text x="541" y="67" text-anchor="middle" font-size="14" font-weight="700" fill="#00663A">Commissioni</text>
+                  <text x="541" y="86" text-anchor="middle" font-size="13" fill="#1E293B">maturate agli LP</text>
+
+                  <rect x="458" y="126" width="166" height="58" rx="6" fill="#F5E5EA" stroke="#990033" stroke-width="1.6" />
+                  <text x="541" y="151" text-anchor="middle" font-size="14" font-weight="700" fill="#990033">Output &amp; prezzo</text>
+                  <text x="541" y="170" text-anchor="middle" font-size="13" fill="#1E293B">con price impact</text>
+
+                  <line x1="182" y1="71" x2="232" y2="98" stroke="#455F7B" stroke-width="1.7" marker-end="url(#arr-amm-gray)" />
+                  <line x1="182" y1="155" x2="232" y2="128" stroke="#455F7B" stroke-width="1.7" marker-end="url(#arr-amm-gray)" />
+                  <line x1="406" y1="98" x2="456" y2="71" stroke="#455F7B" stroke-width="1.7" marker-end="url(#arr-amm-gray)" />
+                  <line x1="406" y1="128" x2="456" y2="155" stroke="#455F7B" stroke-width="1.7" marker-end="url(#arr-amm-gray)" />
+
+                  <!-- Divider -->
+                  <line x1="16" y1="212" x2="624" y2="212" stroke="#D5DFEA" stroke-width="1.2" stroke-dasharray="5 4" />
+
+                  <!-- Bottom section: Sequential order effect (animated) -->
+                  <g class="fragment">
+                    <text x="16" y="242" font-size="14" font-weight="700" fill="#E57200">B. Perch&eacute; la sequenza cambia il risultato</text>
+
+                    <rect x="16" y="260" width="182" height="66" rx="6" fill="#FEF4E5" stroke="#E57200" stroke-width="1.8" />
+                    <text x="107" y="286" text-anchor="middle" font-size="14" font-weight="700" fill="#B85600">1&deg; Ordine (altri)</text>
+                    <text x="107" y="307" text-anchor="middle" font-size="13" fill="#1E293B">compra prima &rarr; alza P</text>
+
+                    <line x1="198" y1="293" x2="234" y2="293" stroke="#E57200" stroke-width="2" marker-end="url(#arr-amm-orange)" />
+
+                    <rect x="238" y="260" width="166" height="66" rx="6" fill="#EFF4FF" stroke="#00437A" stroke-width="1.8" />
+                    <text x="321" y="286" text-anchor="middle" font-size="14" font-weight="700" fill="#00437A">Stato modificato</text>
+                    <text x="321" y="307" text-anchor="middle" font-size="13" fill="#455F7B">riserve cambiate (P &uarr;)</text>
+                  </g>
+
+                  <g class="fragment">
+                    <line x1="404" y1="293" x2="438" y2="293" stroke="#990033" stroke-width="2" marker-end="url(#arr-amm-red)" />
+
+                    <rect x="442" y="260" width="182" height="66" rx="6" fill="#F5E5EA" stroke="#990033" stroke-width="1.8" />
+                    <text x="533" y="286" text-anchor="middle" font-size="14" font-weight="700" fill="#990033">2&deg; Ordine (utente)</text>
+                    <text x="533" y="307" text-anchor="middle" font-size="13" fill="#1E293B">stesso swap, prezzo peggiore</text>
+
+                    <rect x="16" y="352" width="608" height="68" rx="7" fill="#F7F9FC" stroke="#C6D8F0" stroke-width="1.3" />
+                    <text x="320" y="381" text-anchor="middle" font-size="14.5" font-weight="700" fill="#00437A">Anche se l&rsquo;istruzione firmata dall&rsquo;utente non cambia,</text>
+                    <text x="320" y="403" text-anchor="middle" font-size="14.5" fill="#1E293B">la sua posizione nella coda modifica direttamente il prezzo di esecuzione.</text>
+                  </g>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">6 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 7 — PRIMER (3/3): LA FINESTRA CRITICA PRIMA DELL'INCLUSIONE
+           ================================================================= -->
+      <section id="slide-7">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">02 &middot; Primer essenziale</div>
+            <h2 class="slide-title">Il percorso dell&rsquo;operazione: la finestra critica prima dell&rsquo;inclusione</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <!-- Animated pipeline SVG -->
+          <div class="card" style="padding: 14px 16px;">
+            <div class="svg-box">
+              <svg viewBox="0 0 1160 220" aria-label="Percorso di una transazione dal wallet all'inclusione nel blocco">
+                <defs>
+                  <marker id="arr-path-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#455F7B" />
+                  </marker>
+                  <marker id="arr-path-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#E57200" />
+                  </marker>
+                </defs>
+
+                <!-- Step 1: Always visible -->
+                <rect x="14" y="64" width="186" height="92" rx="8" fill="#EFF4FF" stroke="#00437A" stroke-width="2" />
+                <text x="107" y="96" text-anchor="middle" font-size="16" font-weight="700" fill="#00437A">1. Wallet firma</text>
+                <text x="107" y="118" text-anchor="middle" font-size="13.5" fill="#455F7B">input, soglia di slippage</text>
+                <text x="107" y="137" text-anchor="middle" font-size="13.5" fill="#455F7B">e offerta di gas</text>
+
+                <!-- Step 2: Fragment 1 -->
+                <g class="fragment" data-fragment-index="1">
+                  <line x1="200" y1="110" x2="242" y2="110" stroke="#455F7B" stroke-width="2" marker-end="url(#arr-path-gray)" />
+                  <rect x="246" y="64" width="202" height="92" rx="8" fill="#F4F5F6" stroke="#5B6775" stroke-width="1.8" />
+                  <text x="347" y="96" text-anchor="middle" font-size="16" font-weight="700" fill="#1E293B">2. Canale di attesa</text>
+                  <text x="347" y="118" text-anchor="middle" font-size="13.5" fill="#455F7B">Mempool pubblica</text>
+                  <text x="347" y="137" text-anchor="middle" font-size="13.5" fill="#455F7B">oppure canale privato</text>
+                </g>
+
+                <!-- Step 3 + Critical Window Box: Fragment 2 -->
+                <g class="fragment" data-fragment-index="2">
+                  <line x1="448" y1="110" x2="490" y2="110" stroke="#E57200" stroke-width="2.2" marker-end="url(#arr-path-orange)" />
+                  <rect x="494" y="64" width="202" height="92" rx="8" fill="#FEF4E5" stroke="#E57200" stroke-width="2.2" />
+                  <text x="595" y="96" text-anchor="middle" font-size="16" font-weight="700" fill="#B85600">3. Ordinamento</text>
+                  <text x="595" y="118" text-anchor="middle" font-size="13.5" fill="#1E293B">Builder o Sequencer</text>
+                  <text x="595" y="137" text-anchor="middle" font-size="13.5" fill="#1E293B">decide inclusione e coda</text>
+
+                  <!-- Dashed critical highlight box -->
+                  <rect x="230" y="14" width="482" height="192" rx="12" fill="none" stroke="#E57200" stroke-width="2.4" stroke-dasharray="8 5" />
+                  <rect x="266" y="4" width="410" height="24" rx="4" fill="#E57200" />
+                  <text x="471" y="21" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFFFFF">FINESTRA CRITICA PRIMA DELL&rsquo;INCLUSIONE (QUI NASCE IL MEV)</text>
+                  <text x="471" y="191" text-anchor="middle" font-size="13.5" font-weight="700" fill="#B85600">Simulazione anticipata &middot; Vendita di priorit&agrave; &middot; Inserimento di bundle atomici</text>
+                </g>
+
+                <!-- Steps 4 & 5: Fragment 3 -->
+                <g class="fragment" data-fragment-index="3">
+                  <line x1="696" y1="110" x2="740" y2="110" stroke="#455F7B" stroke-width="2" marker-end="url(#arr-path-gray)" />
+                  <rect x="744" y="64" width="168" height="92" rx="8" fill="#E5F0EB" stroke="#00663A" stroke-width="1.8" />
+                  <text x="828" y="98" text-anchor="middle" font-size="16" font-weight="700" fill="#00663A">4. Esecuzione</text>
+                  <text x="828" y="121" text-anchor="middle" font-size="13.5" fill="#1E293B">il blocco esegue</text>
+                  <text x="828" y="140" text-anchor="middle" font-size="13.5" fill="#1E293B">in sequenza</text>
+
+                  <line x1="912" y1="110" x2="946" y2="110" stroke="#455F7B" stroke-width="2" marker-end="url(#arr-path-gray)" />
+                  <rect x="950" y="64" width="198" height="92" rx="8" fill="#EFF4FF" stroke="#00437A" stroke-width="2" />
+                  <text x="1049" y="98" text-anchor="middle" font-size="15" font-weight="700" fill="#00437A">5. Inclusione nel blocco</text>
+                  <text x="1049" y="121" text-anchor="middle" font-size="13.5" fill="#455F7B">validazione e inserimento</text>
+                  <text x="1049" y="140" text-anchor="middle" font-size="13.5" fill="#455F7B">nel registro pubblico</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <div class="grid-2 fragment fade-up" data-fragment-index="3">
+            <div class="card left-orange">
+              <span class="card-tag tag-orange">Quando emerge il MEV</span>
+              <h3>Tre condizioni simultanee</h3>
+              <ul class="clean-list compact">
+                <li>Le operazioni diventano <strong>visibili</strong> prima dell&rsquo;inclusione nel blocco.</li>
+                <li>Alcuni soggetti possono <strong>influenzarne inclusione e sequenza</strong>.</li>
+                <li>L&rsquo;ordine di esecuzione <strong>incide su prezzi e valore economico</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="card left-blue">
+              <span class="card-tag tag-blue">Implicazione per chi vigila</span>
+              <h3>Il paradosso della trasparenza</h3>
+              <p style="font-size: 15.5px;">Il registro pubblico mostra ci&ograve; che &egrave; stato <strong>incluso nei blocchi</strong>, ma non rivela automaticamente instradamenti privati, operazioni scartate o trattenute, n&eacute; gli accordi commerciali che hanno determinato la priorit&agrave;.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">7 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 8 — ETHEREUM: MEMPOOL PUBBLICA, FLUSSO PRIVATO E PBS
+           ================================================================= -->
+      <section id="slide-8">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">03 &middot; Architetture a confronto</div>
+            <h2 class="slide-title">Ethereum: mempool pubblica, private order flow e mercato PBS</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <!-- Animated PBS Architecture SVG -->
+          <div class="card" style="padding: 12px 16px;">
+            <div class="svg-box">
+              <svg viewBox="0 0 1160 285" aria-label="Schema Ethereum PBS e MEV-Boost con canale pubblico e privato">
+                <defs>
+                  <marker id="arr-pbs-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D2D51" />
+                  </marker>
+                  <marker id="arr-pbs-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#E57200" />
+                  </marker>
+                  <marker id="arr-pbs-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#00663A" />
+                  </marker>
+                </defs>
+
+                <!-- Base layer: Public mempool + Searchers -->
+                <rect x="14" y="26" width="128" height="52" rx="26" fill="#EFF4FF" stroke="#1D2D51" stroke-width="1.8" />
+                <text x="78" y="57" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1D2D51">Utenti</text>
+
+                <rect x="190" y="26" width="176" height="52" rx="6" fill="#F4F5F6" stroke="#1D2D51" stroke-width="1.6" />
+                <text x="278" y="50" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1D2D51">Mempool pubblica</text>
+                <text x="278" y="68" text-anchor="middle" font-size="12.5" fill="#5B6775">visibile a tutti i nodi</text>
+
+                <rect x="14" y="132" width="128" height="52" rx="26" fill="#EFF4FF" stroke="#1D2D51" stroke-width="1.8" />
+                <text x="78" y="163" text-anchor="middle" font-size="15.5" font-weight="700" fill="#1D2D51">Searcher</text>
+
+                <rect x="190" y="122" width="176" height="72" rx="6" fill="#FFFFFF" stroke="#1D2D51" stroke-width="1.6" />
+                <text x="278" y="144" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1D2D51">Bundle (pacchetti)</text>
+                <line x1="190" y1="154" x2="366" y2="154" stroke="#1D2D51" stroke-width="1" />
+                <line x1="248" y1="154" x2="248" y2="194" stroke="#1D2D51" stroke-width="1" />
+                <line x1="308" y1="154" x2="308" y2="194" stroke="#1D2D51" stroke-width="1" />
+                <text x="219" y="179" text-anchor="middle" font-size="13" fill="#455F7B">Arb.</text>
+                <text x="278" y="179" text-anchor="middle" font-size="13" fill="#455F7B">JIT</text>
+                <text x="337" y="179" text-anchor="middle" font-size="13" fill="#455F7B">Sand.</text>
+
+                <line x1="142" y1="52" x2="188" y2="52" stroke="#1D2D51" stroke-width="1.8" marker-end="url(#arr-pbs-blue)" />
+                <line x1="278" y1="78" x2="278" y2="120" stroke="#1D2D51" stroke-width="1.8" marker-end="url(#arr-pbs-blue)" />
+                <line x1="142" y1="158" x2="188" y2="158" stroke="#1D2D51" stroke-width="1.8" marker-end="url(#arr-pbs-blue)" />
+
+                <!-- Fragment 2 background enclosure placed BEFORE Fragment 1 arrow so arrow stays on top -->
+                <g class="fragment" data-fragment-index="2">
+                  <rect x="448" y="34" width="698" height="238" rx="10" fill="#FFFBF5" stroke="#E57200" stroke-width="2" stroke-dasharray="7 4" />
+                  <rect x="850" y="256" width="276" height="22" rx="4" fill="#E57200" />
+                  <text x="988" y="271" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFFFFF">FILIERA OFF-CHAIN PBS / MEV-BOOST</text>
+                </g>
+
+                <!-- Fragment 1: Private Order Flow (EOF) -->
+                <g class="fragment" data-fragment-index="1">
+                  <path d="M 78 26 L 78 8 L 542 8 L 542 64" fill="none" stroke="#00663A" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-pbs-green)" />
+                  <rect x="206" y="0" width="290" height="22" rx="4" fill="#E5F0EB" stroke="#00663A" stroke-width="1.2" />
+                  <text x="351" y="15" text-anchor="middle" font-size="12.5" font-weight="700" fill="#00663A">Canale privato (EOF): wallet, router, aste</text>
+                </g>
+
+                <!-- Fragment 2: MEV-Boost / PBS actors -->
+                <g class="fragment" data-fragment-index="2">
+
+                  <!-- Arrows into Builders -->
+                  <line x1="366" y1="58" x2="470" y2="96" stroke="#1D2D51" stroke-width="1.8" marker-end="url(#arr-pbs-blue)" />
+                  <line x1="366" y1="154" x2="470" y2="118" stroke="#1D2D51" stroke-width="1.8" marker-end="url(#arr-pbs-blue)" />
+
+                  <!-- Builders -->
+                  <rect x="474" y="68" width="154" height="72" rx="10" fill="#FEF4E5" stroke="#E57200" stroke-width="2.2" />
+                  <text x="551" y="99" text-anchor="middle" font-size="16" font-weight="700" fill="#B85600">Builder</text>
+                  <text x="551" y="121" text-anchor="middle" font-size="12.5" fill="#1E293B">assemblano blocchi</text>
+
+                  <line x1="628" y1="104" x2="682" y2="104" stroke="#E57200" stroke-width="2" marker-end="url(#arr-pbs-orange)" />
+                  <text x="655" y="94" text-anchor="middle" font-size="12" fill="#B85600">offerta</text>
+
+                  <!-- Relays -->
+                  <rect x="686" y="68" width="166" height="72" rx="10" fill="#FEF4E5" stroke="#E57200" stroke-width="2" />
+                  <text x="769" y="99" text-anchor="middle" font-size="16" font-weight="700" fill="#B85600">Relay</text>
+                  <text x="769" y="121" text-anchor="middle" font-size="12.5" fill="#1E293B">verifica &amp; inoltra header</text>
+
+                  <line x1="852" y1="104" x2="906" y2="104" stroke="#E57200" stroke-width="2" marker-end="url(#arr-pbs-orange)" />
+                  <text x="879" y="94" text-anchor="middle" font-size="12" fill="#B85600">asta</text>
+
+                  <!-- Validator / Proposer -->
+                  <rect x="910" y="68" width="214" height="72" rx="10" fill="#FEF4E5" stroke="#E57200" stroke-width="2.2" />
+                  <text x="1017" y="99" text-anchor="middle" font-size="16" font-weight="700" fill="#B85600">Validator (Proposer)</text>
+                  <text x="1017" y="121" text-anchor="middle" font-size="12.5" fill="#1E293B">firma il blocco pi&ugrave; redditizio</text>
+
+                  <!-- Down to Blockchain -->
+                  <path d="M 1017 140 L 1017 208 L 760 208" fill="none" stroke="#E57200" stroke-width="2.2" marker-end="url(#arr-pbs-orange)" />
+
+                  <rect x="506" y="178" width="250" height="58" rx="8" fill="#00437A" />
+                  <text x="631" y="206" text-anchor="middle" font-size="16" font-weight="700" fill="#FFFFFF">Blockchain Ethereum</text>
+                  <text x="631" y="224" text-anchor="middle" font-size="12.5" fill="#D5E5F5">stato validato e registrato</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Fragment 3: 3 empirical KPI cards -->
+          <div class="grid-3 fragment fade-up" data-fragment-index="3">
+            <div class="kpi-card">
+              <div class="kpi-value">~90%</div>
+              <div class="kpi-label">dei blocchi Ethereum prodotti tramite <strong>MEV-Boost</strong></div>
+              <div class="kpi-sub">Periodo ott. 2023 &ndash; mar. 2024 (PBS dominante)</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-value orange">3 builder &rarr; ~80%</div>
+              <div class="kpi-label">dei blocchi MEV-Boost (fino a <strong>~90%</strong> su finestre settimanali)</div>
+              <div class="kpi-sub">Forte concentrazione e rischi di censura/filtraggio</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-value green">54,59%</div>
+              <div class="kpi-label">del valore dei blocchi da <strong>private order flow</strong></div>
+              <div class="kpi-sub">Gen. 2023 &ndash; mag. 2024: meno guerre del gas, pi&ugrave; opacit&agrave;</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">8 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 9 — OLTRE ETHEREUM: ARCHITETTURE A CONFRONTO
+           ================================================================= -->
+      <section id="slide-9">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">03 &middot; Architetture a confronto</div>
+            <h2 class="slide-title">Oltre Ethereum: Solana, BNB Chain, Rollup e Cross-chain</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <table class="consob-table">
+            <thead>
+              <tr>
+                <th style="width: 14%;">Infrastruttura</th>
+                <th style="width: 28%;">Visibilit&agrave; pre-esecuzione</th>
+                <th style="width: 25%;">Potere di ordinamento</th>
+                <th style="width: 33%;">Evidenze e superficie di governance</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Solana</strong></td>
+                <td>Nessuna <em>mempool</em> pubblica (<em>Gulf Stream</em> inoltra ai <em>leader</em>); <em>bundle</em> privati via <strong>Jito</strong>.</td>
+                <td><em>Leader</em> programmati + aste di mance (<em>tip</em>) su <em>block engine</em>.</td>
+                <td><strong>521.903 sandwich</strong> e <strong>&gt;7,7 mln USD</strong> di perdite utenti (4 mesi 2025). Jito introduce <em>blacklist</em> contro validatori.</td>
+              </tr>
+              <tr>
+                <td><strong>BNB Chain</strong></td>
+                <td><em>Mempool</em> pubblica EVM + canali protetti verso <em>builder</em>.</td>
+                <td>Aste PBS verso il validatore di turno su un insieme pi&ugrave; ristretto.</td>
+                <td>Maggiore coordinabilit&agrave;: <strong>Goodwill Alliance</strong> (mar. 2025) riporta calo <strong>&gt;95%</strong> del volume sandwich.</td>
+              </tr>
+              <tr>
+                <td><strong>Rollup (L2)</strong></td>
+                <td><em>Mempool</em> privata gestita dal <em>sequencer</em>; visibilit&agrave; pubblica solo dopo l&rsquo;ordinamento.</td>
+                <td><strong>Sequencer centralizzati</strong>; aste di corsia rapida (Arbitrum <em>Timeboost</em>) o <em>Flashblocks</em> (Base).</td>
+                <td>Quasi assenti i sandwich classici, ma MEV internalizzato o messo all&rsquo;asta: <strong>2 entit&agrave; vincono &gt;90%</strong> delle aste Timeboost.</td>
+              </tr>
+              <tr>
+                <td><strong>Cross-chain</strong></td>
+                <td>Flusso frammentato tra pi&ugrave; chain, <em>bridge</em>, router e <em>solver</em>.</td>
+                <td>Nessun <em>sequencer</em> globale unico; conta il coordinamento multi-rete.</td>
+                <td><strong>242.535 arbitraggi</strong> (<strong>868,6 mln USD</strong>); 67% con inventario pre-posizionato (<strong>9s</strong> medi vs <strong>242s</strong> via bridge).</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="takeaway-bar dark fragment fade-in">
+            <strong>Lezione architetturale:</strong> limitare la visibilit&agrave; pubblica <strong>non elimina il MEV</strong> &mdash; sposta il vantaggio informativo e il potere di sequenziamento verso nuovi snodi concentrati (<em>builder</em>, <em>block engine</em>, <em>sequencer</em>, wallet, <em>solver</em>).
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">9 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 10 — TASSONOMIA DELLE STRATEGIE E ANALOGIE TRADFI
+           ================================================================= -->
+      <section id="slide-10">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">04 &middot; Strategie ed evidenza</div>
+            <h2 class="slide-title">Non tutto il MEV &egrave; uguale: tassonomia e analogie TradFi</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <table class="consob-table">
+            <thead>
+              <tr>
+                <th style="width: 19%;">Strategia on-chain</th>
+                <th style="width: 21%;">Analogo TradFi pi&ugrave; vicino</th>
+                <th style="width: 31%;">Effetto economico su utenti e mercato</th>
+                <th style="width: 29%;">Dove si rompe l&rsquo;analogia</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Back-running arbitrage</strong></td>
+                <td>Arbitraggio <em>cross-venue</em></td>
+                <td><span class="pill-inline pill-green">Riallinea i prezzi</span><br />Corregge disallineamenti dopo uno swap (distinto da manipolazioni di oracoli).</td>
+                <td>Esecuzione atomica in un blocco; capitale compresso tramite <em>flash loan</em>.</td>
+              </tr>
+              <tr>
+                <td><strong>Sandwich attack</strong></td>
+                <td><em>Front-running</em> / <em>order anticipation</em></td>
+                <td><span class="pill-inline pill-red">Estrattivo / lesivo</span><br />Peggiora il prezzo dell&rsquo;utente sfruttandone il margine di <em>slippage</em>.</td>
+                <td>Il segnale pu&ograve; provenire da dati pubblici, non solo da ordini riservati di clienti.</td>
+              </tr>
+              <tr>
+                <td><strong>Just-in-Time (JIT) liquidity</strong></td>
+                <td><em>Market making</em> opportunistico</td>
+                <td><span class="pill-inline pill-orange">Effetto ambiguo</span><br />Migliora il prezzo per il trader, ma diluisce le commissioni degli LP passivi.</td>
+                <td>Liquidit&agrave; inserita e rimossa atomicamente attorno a un singolo scambio.</td>
+              </tr>
+              <tr>
+                <td><strong>Bundle misti JIT + Sandwich</strong></td>
+                <td><em>Nessun equivalente diretto</em></td>
+                <td><span class="pill-inline pill-red">Cattura doppia</span><br />Combina profitto da <em>front-run</em> pi&ugrave; ampio e incasso delle commissioni dello swap.</td>
+                <td>Gamba aggressiva e passiva fuse in un unico pacchetto atomico.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="takeaway-bar fragment fade-in" style="font-size: 16px;">
+            <strong>Nota sui <em>flash loan</em> (tecnologia di finanziamento, non strategia autonoma):</strong> prestiti senza collaterale da accendere, usare e rimborsare nella <strong>stessa transazione</strong> (se il rimborso fallisce, l&rsquo;intera operazione si annulla). Senza equivalente TradFi, abbattono i vincoli di capitale per arbitraggio e <em>bundle</em> complessi.
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">10 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 11 — DENTRO IL MECCANISMO: SANDWICH VS JIT (ANIMATA)
+           ================================================================= -->
+      <section id="slide-11">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">04 &middot; Strategie ed evidenza</div>
+            <h2 class="slide-title">Dentro il meccanismo: Sandwich vs JIT a confronto</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between; gap: 12px;">
+          <!-- Lane A: Sandwich -->
+          <div class="lane-card" style="border-left: 5px solid var(--consob-red);">
+            <div class="lane-header">
+              <h3 class="lane-title" style="color: var(--consob-red);">A. Sandwich attack &mdash; estrazione a danno dell&rsquo;utente</h3>
+              <span class="pill-inline pill-red">Esecuzione peggiore per il cliente</span>
+            </div>
+            <div class="svg-box">
+              <svg viewBox="0 0 1120 124" aria-label="Sequenza animata di un sandwich attack">
+                <defs>
+                  <marker id="arr-sw-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#990033" />
+                  </marker>
+                </defs>
+
+                <g class="fragment" data-fragment-index="1">
+                  <rect x="6" y="14" width="236" height="96" rx="7" fill="#FEF4E5" stroke="#E57200" stroke-width="2" />
+                  <text x="124" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#B85600">1. Searcher: Front-run</text>
+                  <text x="124" y="66" text-anchor="middle" font-size="13.5" fill="#1E293B">acquista nella stessa direzione</text>
+                  <text x="124" y="86" text-anchor="middle" font-size="13.5" fill="#1E293B">e spinge su il prezzo della pool</text>
+                </g>
+
+                <g class="fragment" data-fragment-index="2">
+                  <line x1="242" y1="62" x2="288" y2="62" stroke="#990033" stroke-width="2" marker-end="url(#arr-sw-red)" />
+                  <rect x="292" y="14" width="242" height="96" rx="7" fill="#EFF4FF" stroke="#00437A" stroke-width="2" />
+                  <text x="413" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#00437A">2. Utente: Swap vittima</text>
+                  <text x="413" y="66" text-anchor="middle" font-size="13.5" fill="#1E293B">esegue a un prezzo peggiore</text>
+                  <text x="413" y="86" text-anchor="middle" font-size="13.5" fill="#1E293B">(entro il proprio limite di slippage)</text>
+                </g>
+
+                <g class="fragment" data-fragment-index="3">
+                  <line x1="534" y1="62" x2="580" y2="62" stroke="#990033" stroke-width="2" marker-end="url(#arr-sw-red)" />
+                  <rect x="584" y="14" width="236" height="96" rx="7" fill="#FEF4E5" stroke="#E57200" stroke-width="2" />
+                  <text x="702" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#B85600">3. Searcher: Back-run</text>
+                  <text x="702" y="66" text-anchor="middle" font-size="13.5" fill="#1E293B">rivende subito in direzione</text>
+                  <text x="702" y="86" text-anchor="middle" font-size="13.5" fill="#1E293B">opposta chiudendo la posizione</text>
+                </g>
+
+                <g class="fragment" data-fragment-index="4">
+                  <line x1="820" y1="62" x2="866" y2="62" stroke="#990033" stroke-width="2" marker-end="url(#arr-sw-red)" />
+                  <rect x="870" y="14" width="244" height="96" rx="7" fill="#F5E5EA" stroke="#990033" stroke-width="2.2" />
+                  <text x="992" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#990033">Esito economico</text>
+                  <text x="992" y="66" text-anchor="middle" font-size="13.5" font-weight="700" fill="#1E293B">Utente: paga pi&ugrave; slippage</text>
+                  <text x="992" y="87" text-anchor="middle" font-size="13.5" font-weight="700" fill="#990033">Searcher: incassa il margine</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Lane B: JIT -->
+          <div class="lane-card" style="border-left: 5px solid var(--consob-green);">
+            <div class="lane-header">
+              <h3 class="lane-title" style="color: var(--consob-green);">B. Just-in-Time (JIT) liquidity &mdash; effetto ambiguo su utenti e LP</h3>
+              <span class="pill-inline pill-orange">Utente protetto &middot; LP passivi diluiti</span>
+            </div>
+            <div class="svg-box">
+              <svg viewBox="0 0 1120 124" aria-label="Sequenza animata di una strategia JIT liquidity">
+                <defs>
+                  <marker id="arr-jit-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#00663A" />
+                  </marker>
+                </defs>
+
+                <g class="fragment" data-fragment-index="1">
+                  <rect x="6" y="14" width="236" height="96" rx="7" fill="#FEF4E5" stroke="#E57200" stroke-width="2" />
+                  <text x="124" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#B85600">1. Searcher: Mint JIT</text>
+                  <text x="124" y="66" text-anchor="middle" font-size="13.5" fill="#1E293B">aggiunge liquidit&agrave; concentrata</text>
+                  <text x="124" y="86" text-anchor="middle" font-size="13.5" fill="#1E293B">attorno al prezzo corrente</text>
+                </g>
+
+                <g class="fragment" data-fragment-index="2">
+                  <line x1="242" y1="62" x2="288" y2="62" stroke="#00663A" stroke-width="2" marker-end="url(#arr-jit-green)" />
+                  <rect x="292" y="14" width="242" height="96" rx="7" fill="#EFF4FF" stroke="#00437A" stroke-width="2" />
+                  <text x="413" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#00437A">2. Utente: Swap</text>
+                  <text x="413" y="66" text-anchor="middle" font-size="13.5" fill="#1E293B">esegue su una pool pi&ugrave; profonda</text>
+                  <text x="413" y="86" text-anchor="middle" font-size="13.5" fill="#00663A">(minor price impact)</text>
+                </g>
+
+                <g class="fragment" data-fragment-index="3">
+                  <line x1="534" y1="62" x2="580" y2="62" stroke="#00663A" stroke-width="2" marker-end="url(#arr-jit-green)" />
+                  <rect x="584" y="14" width="236" height="96" rx="7" fill="#FEF4E5" stroke="#E57200" stroke-width="2" />
+                  <text x="702" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#B85600">3. Searcher: Burn</text>
+                  <text x="702" y="66" text-anchor="middle" font-size="13.5" fill="#1E293B">ritira subito la liquidit&agrave; e incassa</text>
+                  <text x="702" y="86" text-anchor="middle" font-size="13.5" fill="#1E293B">la quota prevalente delle fee</text>
+                </g>
+
+                <g class="fragment" data-fragment-index="4">
+                  <line x1="820" y1="62" x2="866" y2="62" stroke="#00663A" stroke-width="2" marker-end="url(#arr-jit-green)" />
+                  <rect x="870" y="14" width="244" height="96" rx="7" fill="#E5F0EB" stroke="#00663A" stroke-width="2.2" />
+                  <text x="992" y="42" text-anchor="middle" font-size="15" font-weight="700" fill="#00663A">Esito economico</text>
+                  <text x="992" y="66" text-anchor="middle" font-size="13.5" font-weight="700" fill="#00663A">Utente: prezzo migliore</text>
+                  <text x="992" y="87" text-anchor="middle" font-size="13.5" font-weight="700" fill="#B85600">LP passivi: fee diluite</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <div class="takeaway-bar fragment fade-in" data-fragment-index="4" style="font-size: 15.5px; padding: 10px 16px;">
+            <strong>Bundle misto (JIT + Sandwich):</strong> unisce i due schemi in un solo pacchetto atomico &mdash; la liquidit&agrave; temporanea allenta il vincolo di <em>slippage</em> dell&rsquo;utente e consente un <em>front-run</em> pi&ugrave; ampio.
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">11 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 12 — CASO STUDIO EMPIRICO (1/2): UNISWAP V3 (2023)
+           ================================================================= -->
+      <section id="slide-12">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">04 &middot; Strategie ed evidenza</div>
+            <h2 class="slide-title">Caso studio su Uniswap v3 (2023): frequenze e profitti lordi</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body">
+          <div class="grid-2-wide-left" style="flex: 1; min-height: 0;">
+            <div class="figure-frame" style="min-height: 0;">
+              <img src="assets/img/profit_distribution_histograms.png" alt="Distribuzione empirica dei profitti lordi per strategia MEV" style="max-height: 465px;" />
+              <div class="figure-caption">Pool Uniswap v3 USDC/WETH (0,05%), anno 2023 &mdash; profitti lordi osservati in USDC (scala logaritmica con segno).</div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+              <div class="card surface" style="padding: 12px 15px;">
+                <span class="card-tag tag-blue">Campione 2023 (USDC/WETH 5 bps)</span>
+                <p style="font-size: 15.5px; margin: 0;"><strong>1.937.268 swap</strong> e <strong>43.216 mint</strong> analizzati con sequenze contigue nella singola pool.</p>
+              </div>
+
+              <table class="consob-table compact">
+                <thead>
+                  <tr>
+                    <th>Strategia</th>
+                    <th class="num">Eventi</th>
+                    <th class="num">Mediana</th>
+                    <th class="num">Tot. lordo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>JIT puro</strong></td>
+                    <td class="num">18.013 <span style="color:#5B6775;">(41,7% mint)</span></td>
+                    <td class="num">57 USD</td>
+                    <td class="num"><strong>1,85 mln</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Sandwich</strong></td>
+                    <td class="num">2.006 <span style="color:#5B6775;">(0,12% swap*)</span></td>
+                    <td class="num"><strong>777 USD</strong></td>
+                    <td class="num"><strong>4,70 mln</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>JIT + Sand.</strong></td>
+                    <td class="num">499 <span style="color:#5B6775;">(1,15% mint)</span></td>
+                    <td class="num">177 USD</td>
+                    <td class="num"><strong>0,27 mln</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Back-run</strong></td>
+                    <td class="num">20.379 <span style="color:#5B6775;">(1,05% swap)</span></td>
+                    <td class="num">0,80 USD</td>
+                    <td class="num"><strong>2,46 mln</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="card left-orange" style="padding: 12px 15px;">
+                <h3 style="font-size: 16.5px; margin-bottom: 5px;">Profili molto diversi per strategia</h3>
+                <ul class="clean-list compact">
+                  <li><strong>JIT puro</strong>: frequentissimo, margini unitari contenuti.</li>
+                  <li><strong>Sandwich</strong>: raro ma domina il valore estratto (95&deg; perc. <strong>&gt;10.200 USD</strong>; 83,2% positivi al lordo).</li>
+                  <li><strong>Back-run</strong>: micro-arbitraggi con coda estrema (max <strong>&gt;218.000 USD</strong>).</li>
+                </ul>
+                <p style="font-size: 12.5px; color: var(--consob-muted); margin-top: 6px;">*2.297 swap vittima nei 2.006 bundle sandwich (+585 nei misti = 0,149%).</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">12 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 13 — CASO STUDIO EMPIRICO (2/2): CONCENTRAZIONE E CAUTELE
+           ================================================================= -->
+      <section id="slide-13">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">04 &middot; Strategie ed evidenza</div>
+            <h2 class="slide-title">Concentrazione degli operatori e cautele metodologiche</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body">
+          <div class="grid-2-wide-left" style="flex: 1; min-height: 0;">
+            <div style="display: flex; flex-direction: column; gap: 12px; min-height: 0;">
+              <div class="figure-frame" style="flex: 1; min-height: 0;">
+                <img src="assets/img/top_attackers_rank_70pct.png" alt="Rank plot dei primi 26 indirizzi che coprono il 70% del profitto lordo positivo" style="max-height: 355px;" />
+                <div class="figure-caption">Primi 26 indirizzi per profitto lordo positivo aggregato (barre blu, mila USDC) e quota cumulata (linea rossa).</div>
+              </div>
+              <div class="takeaway-bar" style="padding: 11px 16px; font-size: 16px;">
+                <strong>Alta concentrazione dell&rsquo;estrazione:</strong> appena <strong>26 indirizzi</strong> coprono il <strong>70,04%</strong> del profitto lordo positivo aggregato rilevato (i soli primi 2 superano ciascuno gli 880 mila USD lordi).
+              </div>
+            </div>
+
+            <div class="card surface fragment fade-up" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 4px solid var(--consob-orange);">
+              <div>
+                <span class="card-tag tag-orange">Come leggere i dati</span>
+                <h3 style="margin-bottom: 10px;">Tre cautele essenziali</h3>
+
+                <div style="margin-bottom: 13px;">
+                  <strong style="color: var(--consob-blue);">1. Profitti lordi &ne; rendimenti netti</strong>
+                  <p style="font-size: 15.5px; margin-top: 3px;">I valori derivano dai flussi di token e commissioni in USDC: <strong>escludono</strong> costi di <em>gas</em>, mance (<em>bribe</em>) ai validatori e pagamenti ai <em>builder</em>.</p>
+                </div>
+
+                <div style="margin-bottom: 13px;">
+                  <strong style="color: var(--consob-blue);">2. Rilevazione conservativa</strong>
+                  <p style="font-size: 15.5px; margin-top: 3px;">I criteri puntano alla <strong>precisione</strong>, non a una stima esaustiva dell&rsquo;intero fenomeno (possibili falsi negativi e, nei <em>back-run</em>, falsi positivi).</p>
+                </div>
+
+                <div>
+                  <strong style="color: var(--consob-blue);">3. Specificit&agrave; del <em>fee tier</em> (0,05%)</strong>
+                  <p style="font-size: 15.5px; margin-top: 3px;">Il livello commissionale determina quali strategie siano profittevoli: le proporzioni osservate non vanno estrapolate meccanicamente ad altre pool.</p>
+                </div>
+              </div>
+
+              <p style="font-family: var(--font-narrow); font-size: 13.5px; color: var(--consob-muted); border-top: 1px solid var(--consob-border); padding-top: 8px; margin: 0;">
+                I risultati hanno carattere descrittivo e mostrano la struttura economica del fenomeno sul campione osservato.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">13 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 14 — RITORNO A MiCAR E ALLA VIGILANZA
+           ================================================================= -->
+      <section id="slide-14">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">05 &middot; Vigilanza e conclusioni</div>
+            <h2 class="slide-title">Ritorno a MiCAR e alla vigilanza: implicazioni operative</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-3" style="flex: 1; align-items: stretch;">
+            <div class="card accent-blue fragment fade-up">
+              <span class="card-tag tag-blue">1. CASP che operano in DeFi</span>
+              <h3>Il MEV dentro la <em>best execution</em></h3>
+              <ul class="clean-list">
+                <li>Richiamando l&rsquo;<strong>Art. 78(5) MiCAR</strong> e la <strong>Q&amp;A 2711</strong>, se un CASP instrada ordini clienti su liquidit&agrave; DeFi resta responsabile della condotta.</li>
+                <li>Scelta del router, canali privati, soglie di <em>slippage</em> ed esposizione a <em>sandwich</em> diventano criteri concreti di <strong>qualit&agrave; dell&rsquo;esecuzione</strong>, conflitti di interesse e informativa.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-orange fragment fade-up">
+              <span class="card-tag tag-orange">2. Evidenza di vigilanza</span>
+              <h3>Il registro pubblico non basta</h3>
+              <ul class="clean-list">
+                <li>I dati on-chain sono <strong>necessari ma non sufficienti</strong>: mostrano ci&ograve; che &egrave; stato incluso nei blocchi, non il flusso privato, i <em>bundle</em> scartati o gli accordi commerciali di priorit&agrave;.</li>
+                <li>Occorre affiancare all&rsquo;analisi on-chain <strong>flussi informativi da CASP e gestori di infrastruttura</strong> lungo la filiera precedente all&rsquo;inclusione.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-green fragment fade-up">
+              <span class="card-tag tag-green">3. Approccio di supervisione</span>
+              <h3>Valutare l&rsquo;architettura, non l&rsquo;etichetta</h3>
+              <ul class="clean-list">
+                <li>Superare la dicotomia <strong>centralizzato vs decentralizzato</strong>: mappare dove si concentra la discrezionalit&agrave; (wallet, aggregatori, router, <em>builder</em>, <em>sequencer</em>).</li>
+                <li>Distinguere in base agli <strong>effetti economici</strong>: non assimilare arbitraggio fisiologico e pratiche estrattive lesive.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="takeaway-bar dark fragment fade-in">
+            <strong>Sintesi di vigilanza:</strong> la responsabilit&agrave; tende a concentrarsi attorno ai soggetti che esercitano controllo effettivo su <strong>instradamento, ordinamento ed esecuzione</strong>, anche quando validazione e registrazione finale avvengono su infrastrutture decentralizzate.
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Quaderni FinTech n. 20 &middot; Il valore estraibile nei mercati delle cripto-attivit&agrave;</span>
+          <span class="footer-num">14 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           SLIDE 15 — CONCLUSIONI E SPUNTI PER LA DISCUSSIONE
+           ================================================================= -->
+      <section id="slide-15">
+        <div class="slide-topbar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker">05 &middot; Vigilanza e conclusioni</div>
+            <h2 class="slide-title">Conclusioni e spunti per il dibattito interno</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-3">
+            <div class="card surface left-blue">
+              <span class="card-tag tag-blue">Messaggio 1</span>
+              <h3>Governance, non solo tecnologia</h3>
+              <p style="font-size: 15.5px;">Il MEV &egrave; una questione di <strong>disegno del mercato</strong> e gestione degli ordini prima dell&rsquo;inclusione nel blocco, non un semplice dettaglio informatico.</p>
+            </div>
+
+            <div class="card surface left-orange">
+              <span class="card-tag tag-orange">Messaggio 2</span>
+              <h3>Obiettivo realistico di policy</h3>
+              <p style="font-size: 15.5px;">Non promettere blockchain &laquo;senza MEV&raquo;, ma assetti in cui l&rsquo;estrazione sia <strong>pi&ugrave; trasparente, pi&ugrave; vincolata e pi&ugrave; attribuibile</strong>.</p>
+            </div>
+
+            <div class="card surface left-green">
+              <span class="card-tag tag-green">Messaggio 3</span>
+              <h3>Lente sulla convergenza</h3>
+              <p style="font-size: 15.5px;">Capire questi meccanismi prepara l&rsquo;autorit&agrave; alla progressiva integrazione tra intermediari regolamentati (<strong>CASP</strong>) e infrastrutture <strong>DeFi</strong>.</p>
+            </div>
+          </div>
+
+          <div class="card fragment fade-up" style="background: var(--tint-blue); border-color: #BDD2EE; padding: 16px 22px;">
+            <span class="card-tag tag-blue" style="background: #FFFFFF;">Spunti per la discussione</span>
+            <ul class="clean-list" style="margin-top: 6px; font-size: 17px;">
+              <li><strong>Best execution e informativa dei CASP:</strong> quali presidi minimi attendersi quando un intermediario autorizzato instrada ordini clienti verso pool decentralizzate (Art. 78(5) MiCAR / Q&amp;A 2711)?</li>
+              <li><strong>Concentrazione infrastrutturale:</strong> come monitorare i rischi legati a <em>builder</em>, <em>relay</em> e <em>sequencer</em> dominanti che operano ai margini del perimetro regolato?</li>
+              <li><strong>Strumenti di vigilanza:</strong> come integrare competenze di analisi on-chain con i flussi informativi della vigilanza ordinaria?</li>
+            </ul>
+          </div>
+
+          <div class="qa-links">
+            <span>Appendice Q&amp;A:</span>
+            <a href="#/backup-a">Backup A &middot; Glossario</a>
+            <a href="#/backup-b">Backup B &middot; Payoff PBS</a>
+            <a href="#/backup-c">Backup C &middot; Back-running, Misti e Filtro</a>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Grazie per l&rsquo;attenzione &middot; Quaderni FinTech n. 20</span>
+          <span class="footer-num">15 / 15</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           BACKUP A — GLOSSARIO ESSENZIALE
+           ================================================================= -->
+      <section id="backup-a">
+        <div class="slide-topbar backup-bar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker backup">Backup &middot; Q&amp;A</div>
+            <h2 class="slide-title">Glossario essenziale in linguaggio piano</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-2" style="gap: 16px;">
+            <table class="consob-table compact">
+              <thead>
+                <tr>
+                  <th style="width: 34%;">Termine</th>
+                  <th>Significato essenziale</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>AMM</strong></td>
+                  <td>Protocollo DEX che determina i prezzi con una formula sulle riserve della pool anzich&eacute; con un order book.</td>
+                </tr>
+                <tr>
+                  <td><strong>Atomic execution</strong></td>
+                  <td>Esecuzione &laquo;tutto o niente&raquo;: tutti i passaggi di una transazione riescono insieme o l&rsquo;intera operazione viene annullata.</td>
+                </tr>
+                <tr>
+                  <td><strong>Bundle</strong></td>
+                  <td>Pacchetto ordinato di transazioni inviato per essere eseguito congiuntamente nella stessa sequenza all&rsquo;interno del blocco.</td>
+                </tr>
+                <tr>
+                  <td><strong>Exclusive Order Flow</strong></td>
+                  <td>Flusso ordini inviato privatamente a wallet, <em>builder</em> o aste invece che alla <em>mempool</em> pubblica.</td>
+                </tr>
+                <tr>
+                  <td><strong>Flash loan</strong></td>
+                  <td>Prestito senza collaterale da accendere, utilizzare e rimborsare all&rsquo;interno della stessa transazione atomica.</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="consob-table compact">
+              <thead>
+                <tr>
+                  <th style="width: 34%;">Termine</th>
+                  <th>Significato essenziale</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Gas / Priority fee</strong></td>
+                  <td>Costo computazionale su Ethereum (<em>base fee</em> bruciata) pi&ugrave; mancia (<em>priority fee</em>) offerta per ottenere priorit&agrave;.</td>
+                </tr>
+                <tr>
+                  <td><strong>Mempool</strong></td>
+                  <td>&laquo;Sala d&rsquo;attesa&raquo; in cui sostano le transazioni firmate prima di essere incluse in un blocco.</td>
+                </tr>
+                <tr>
+                  <td><strong>Sequencer</strong></td>
+                  <td>Soggetto (tipico dei <em>rollup</em> L2) che riceve, ordina ed esegue le transazioni prima di inviarle alla chain di base.</td>
+                </tr>
+                <tr>
+                  <td><strong>Slippage tolerance</strong></td>
+                  <td>Peggioramento massimo del prezzo accettato dall&rsquo;utente oltre il quale lo <em>swap</em> si annulla automaticamente.</td>
+                </tr>
+                <tr>
+                  <td><strong>Smart contract</strong></td>
+                  <td>Programma memorizzato su blockchain che esegue automaticamente regole predefinite quando viene invocato.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="qa-links">
+            <a href="#/slide-15">&larr; Torna alle conclusioni</a>
+            <a href="#/backup-b">Backup B &middot; Payoff PBS &rarr;</a>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Appendice Q&amp;A &middot; Estratto da glossary.tex (Quaderni FinTech n. 20)</span>
+          <span class="footer-num backup">Backup A</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           BACKUP B — LOGICA ECONOMICA DEI PAYOFF PBS
+           ================================================================= -->
+      <section id="backup-b">
+        <div class="slide-topbar backup-bar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker backup">Backup &middot; Q&amp;A</div>
+            <h2 class="slide-title">Logica economica dei payoff in PBS / MEV-Boost</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-2-wide-left" style="flex: 1; align-items: stretch;">
+            <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px;">
+              <div class="card left-orange" style="padding: 12px 16px;">
+                <strong style="color: #B85600;">Searcher (profitto netto per blocco)</strong>
+                <div class="formula-box"><span class="var">&pi;</span><sub>s</sub> = <span class="var">M</span> &minus; (<span class="var">C</span><sub>gas</sub> + <span class="var">D</span><sub>sb</sub> + <span class="var">C</span><sub>s,infra</sub>)</div>
+                <p style="font-size: 14.5px; color: var(--consob-muted);">Decide quanta parte del ricavo lordo MEV (<span style="font-style:italic;">M</span>) cedere al builder (<span style="font-style:italic;">D</span><sub>sb</sub>) per vincere l&rsquo;inclusione.</p>
+              </div>
+
+              <div class="card left-blue" style="padding: 12px 16px;">
+                <strong style="color: var(--consob-blue);">Builder (intermediario dell&rsquo;ordinamento)</strong>
+                <div class="formula-box"><span class="var">&pi;</span><sub>b</sub> = <span class="var">R</span> &minus; (1 + <span class="var">&rho;</span>)<span class="var">B</span> &minus; <span class="var">R</span><sub>refund</sub> &minus; <span class="var">C</span><sub>b,infra</sub></div>
+                <p style="font-size: 14.5px; color: var(--consob-muted);">Aggrega gas e trasferimenti (<span style="font-style:italic;">R</span>), paga il proposer (<span style="font-style:italic;">B</span>), eventuale fee di relay (<span style="font-style:italic;">&rho;</span>) e <em>rebate</em> all&rsquo;utente (<span style="font-style:italic;">R</span><sub>refund</sub> = <span style="font-style:italic;">&phi;D</span><sub>sb</sub>).</p>
+              </div>
+
+              <div class="card left-green" style="padding: 12px 16px;">
+                <strong style="color: var(--consob-green);">Validator / Proposer</strong>
+                <div class="formula-box"><span class="var">&pi;</span><sub>v</sub> = <span class="var">B</span> + <span class="var">R</span><sub>consensus</sub> &minus; <span class="var">C</span><sub>v,infra</sub></div>
+                <p style="font-size: 14.5px; color: var(--consob-muted);">Incassa il pagamento <span style="font-style:italic;">B</span> dal builder vincente oltre alla ricompensa di consenso.</p>
+              </div>
+            </div>
+
+            <div class="card surface" style="display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <span class="card-tag tag-navy">Legenda simboli (Tabella 2 del paper)</span>
+                <table class="consob-table compact" style="margin-top: 6px;">
+                  <tbody>
+                    <tr><td><strong><em>M</em></strong></td><td>Ricavo MEV lordo realizzato dal <em>bundle</em> del searcher</td></tr>
+                    <tr><td><strong><em>R</em></strong></td><td>Valore lordo del blocco (&Sigma;<em>C</em><sub>gas</sub> + &Sigma;<em>D</em><sub>sb</sub>)</td></tr>
+                    <tr><td><strong><em>D</em><sub>sb</sub></strong></td><td>Trasferimento diretto (<em>tip</em>) dal searcher al builder</td></tr>
+                    <tr><td><strong><em>B</em></strong></td><td>Offerta pagata dal builder al validator (<em>coinbase transfer</em>)</td></tr>
+                    <tr><td><strong><em>&rho;</em></strong></td><td>Eventuale quota commissionale del relay sull&rsquo;offerta <em>B</em></td></tr>
+                    <tr><td><strong><em>&phi;</em></strong></td><td>Quota di rimborso (0&ndash;1) retrocessa all&rsquo;utente (es. MEV-Share)</td></tr>
+                    <tr><td><strong><em>C</em><sub>infra</sub></strong></td><td>Costi infrastrutturali e di acquisizione del flusso ordini</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p style="font-size: 14px; color: var(--consob-muted); margin-top: 8px;">
+                Questo chiarisce perch&eacute; i profitti <strong>lordi</strong> osservabili on-chain (<em>M</em>) non coincidano con il rendimento netto del searcher (&pi;<sub>s</sub>): una quota consistente viene trasferita a <em>builder</em> e <em>validator</em> tramite competizione d&rsquo;asta.
+              </p>
+            </div>
+          </div>
+
+          <div class="qa-links">
+            <a href="#/slide-15">&larr; Torna alle conclusioni</a>
+            <a href="#/backup-a">&larr; Backup A</a>
+            <a href="#/backup-c">Backup C &middot; Strategie e filtro &rarr;</a>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Appendice Q&amp;A &middot; Decomposizione dei payoff PBS (Sez. 2.1 del Quaderno)</span>
+          <span class="footer-num backup">Backup B</span>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           BACKUP C — BACK-RUNNING, BUNDLE MISTI E FILTRO EMPIRICO
+           ================================================================= -->
+      <section id="backup-c">
+        <div class="slide-topbar backup-bar"></div>
+        <div class="slide-header">
+          <div class="header-titles">
+            <div class="slide-kicker backup">Backup &middot; Q&amp;A</div>
+            <h2 class="slide-title">Dettaglio: Back-running, Bundle misti e filtro empirico</h2>
+          </div>
+          <img src="assets/img/consob-logo.jpeg" alt="CONSOB" class="header-logo" />
+        </div>
+
+        <div class="slide-body" style="justify-content: space-between;">
+          <div class="grid-2" style="gap: 16px;">
+            <!-- Back-running sequence -->
+            <div class="card" style="padding: 13px 16px;">
+              <span class="card-tag tag-green">Sequenza Back-running arbitrage</span>
+              <div class="svg-box" style="margin-top: 6px;">
+                <svg viewBox="0 0 540 104" aria-label="Sequenza back-running arbitrage">
+                  <defs>
+                    <marker id="arr-bc-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                      <path d="M 0 1 L 10 5 L 0 9 z" fill="#455F7B" />
+                    </marker>
+                  </defs>
+                  <rect x="4" y="16" width="114" height="72" rx="6" fill="#EFF4FF" stroke="#00437A" stroke-width="1.6" />
+                  <text x="61" y="47" text-anchor="middle" font-size="13" font-weight="700" fill="#00437A">Swap utente</text>
+                  <text x="61" y="66" text-anchor="middle" font-size="12" fill="#1E293B">sposta il prezzo</text>
+
+                  <line x1="118" y1="52" x2="140" y2="52" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="144" y="16" width="114" height="72" rx="6" fill="#E5F0EB" stroke="#00663A" stroke-width="1.6" />
+                  <text x="201" y="47" text-anchor="middle" font-size="13" font-weight="700" fill="#00663A">Disallineamento</text>
+                  <text x="201" y="66" text-anchor="middle" font-size="12" fill="#1E293B">pool fuori mercato</text>
+
+                  <line x1="258" y1="52" x2="280" y2="52" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="284" y="16" width="114" height="72" rx="6" fill="#FEF4E5" stroke="#E57200" stroke-width="1.6" />
+                  <text x="341" y="47" text-anchor="middle" font-size="13" font-weight="700" fill="#B85600">Searcher</text>
+                  <text x="341" y="66" text-anchor="middle" font-size="12" fill="#1E293B">back-run opposto</text>
+
+                  <line x1="398" y1="52" x2="420" y2="52" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="424" y="16" width="112" height="72" rx="6" fill="#F5E5EA" stroke="#990033" stroke-width="1.6" />
+                  <text x="480" y="47" text-anchor="middle" font-size="13" font-weight="700" fill="#990033">Riallineamento</text>
+                  <text x="480" y="66" text-anchor="middle" font-size="12" fill="#1E293B">+ arbitraggio</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Mixed JIT+Sandwich sequence -->
+            <div class="card" style="padding: 13px 16px;">
+              <span class="card-tag tag-red">Sequenza Bundle misto JIT + Sandwich</span>
+              <div class="svg-box" style="margin-top: 6px;">
+                <svg viewBox="0 0 540 156" aria-label="Sequenza bundle misto JIT e sandwich">
+                  <!-- Row 1: Front-run -> Mint JIT -> Victim swap -->
+                  <rect x="6" y="8" width="152" height="54" rx="6" fill="#FEF4E5" stroke="#E57200" stroke-width="1.6" />
+                  <text x="82" y="40" text-anchor="middle" font-size="13.5" font-weight="700" fill="#B85600">1. Front-run</text>
+
+                  <line x1="158" y1="35" x2="188" y2="35" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="192" y="8" width="152" height="54" rx="6" fill="#FEF4E5" stroke="#E57200" stroke-width="1.6" />
+                  <text x="268" y="40" text-anchor="middle" font-size="13.5" font-weight="700" fill="#B85600">2. Mint JIT</text>
+
+                  <line x1="344" y1="35" x2="374" y2="35" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="378" y="8" width="154" height="54" rx="6" fill="#EFF4FF" stroke="#00437A" stroke-width="1.8" />
+                  <text x="455" y="40" text-anchor="middle" font-size="13.5" font-weight="700" fill="#00437A">3. Victim swap</text>
+
+                  <!-- Down arrow -->
+                  <line x1="455" y1="62" x2="455" y2="90" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+
+                  <!-- Row 2: Esito <- Back-run <- Burn JIT -->
+                  <rect x="378" y="94" width="154" height="54" rx="6" fill="#FEF4E5" stroke="#E57200" stroke-width="1.6" />
+                  <text x="455" y="126" text-anchor="middle" font-size="13.5" font-weight="700" fill="#B85600">4. Burn JIT</text>
+
+                  <line x1="378" y1="121" x2="348" y2="121" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="192" y="94" width="152" height="54" rx="6" fill="#FEF4E5" stroke="#E57200" stroke-width="1.6" />
+                  <text x="268" y="126" text-anchor="middle" font-size="13.5" font-weight="700" fill="#B85600">5. Back-run</text>
+
+                  <line x1="192" y1="121" x2="162" y2="121" stroke="#455F7B" stroke-width="1.6" marker-end="url(#arr-bc-gray)" />
+                  <rect x="6" y="94" width="152" height="54" rx="6" fill="#F5E5EA" stroke="#990033" stroke-width="1.8" />
+                  <text x="82" y="117" text-anchor="middle" font-size="13" font-weight="700" fill="#990033">6. Cattura doppia</text>
+                  <text x="82" y="135" text-anchor="middle" font-size="12" fill="#1E293B">price impact + fee</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card surface left-blue" style="padding: 14px 18px;">
+            <span class="card-tag tag-blue">Criteri di rilevazione empirica (Uniswap v3 USDC/WETH 0,05%, 2023)</span>
+            <ul class="clean-list compact" style="margin-top: 6px;">
+              <li><strong>Sequenze contigue nello stesso blocco (singola pool):</strong> <em>mint &ndash; victim-swap &ndash; burn</em> (JIT puro); <em>front-run &ndash; victim-swap &ndash; back-run</em> (sandwich); <em>front-run &ndash; mint &ndash; victim-swap &ndash; burn &ndash; back-run</em> (misto).</li>
+              <li><strong>Filtro sui candidati <em>reverse back-run</em>:</strong> scambio immediato di segno opposto allo swap vittima, economicamente fattibile, che riporta il prezzo entro l&rsquo;<strong>1%</strong> del limite teorico di non arbitraggio &mdash; approssimato come (1 &minus; <em>f</em>)<em>P</em><sub>0</sub> oppure <em>P</em><sub>0</sub> / (1 + <em>f</em>) a seconda della direzione dello swap vittima (con <em>f</em> = 0,05% e <em>P</em><sub>0</sub> prezzo pre-vittima).</li>
+            </ul>
+          </div>
+
+          <div class="qa-links">
+            <a href="#/slide-15">&larr; Torna alle conclusioni</a>
+            <a href="#/backup-a">Backup A &middot; Glossario</a>
+            <a href="#/backup-b">&larr; Backup B &middot; Payoff PBS</a>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Appendice Q&amp;A &middot; Strategie e metodologia empirica (Sez. 3 del Quaderno)</span>
+          <span class="footer-num backup">Backup C</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="vendor/reveal/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      width: 1280,
+      height: 720,
+      margin: 0.03,
+      minScale: 0.2,
+      maxScale: 2.0,
+      center: false,
+      hash: true,
+      controls: true,
+      controlsTutorial: false,
+      progress: true,
+      slideNumber: false,
+      transition: "fade",
+      transitionSpeed: "fast",
+      pdfSeparateFragments: false,
+      pdfMaxPagesPerSlide: 1
+    });
+  </script>
+</body>
+</html>

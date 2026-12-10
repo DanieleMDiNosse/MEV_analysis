@@ -1,0 +1,162 @@
+{
+  "scope": "Footer revision: 11 preservation tests, 4 footer tests and 40-page PDF font/color/alignment/separator gate; not detector suite",
+  "footer_verification": "paper/consob/footer_verification.json",
+  "footer_tests_passed": 4,
+  "previous_verification_manifest": "paper/consob/archive/before_footer_update/consob/verification_manifest.json",
+  "build_command": [
+    "latexmk",
+    "-cd",
+    "-lualatex",
+    "-interaction=nonstopmode",
+    "-halt-on-error",
+    "-outdir=/home/danielemdn/.hermes/profiles/faraday/cache/scratch/mev-footer-2lvraqr8/revised-build",
+    "paper/mev_consob.tex"
+  ],
+  "build_exit": 0,
+  "pages": 47,
+  "overfull": 0,
+  "underfull": 3,
+  "original_overfull": 3,
+  "original_underfull": 16,
+  "off_sheet_text": 0,
+  "checked_page_rasters": 2,
+  "candidate_pdf": "/home/danielemdn/.hermes/profiles/faraday/cache/scratch/mev-footer-2lvraqr8/revised-build/mev_consob.pdf",
+  "pdf_sha256": "821b4949fa45effc9425cdecda414527f2dd07cf2de68bb8f58feeef428a8414",
+  "font_report_scope": "Historical full-document font inventory; current footer measurements are in footer_verification.json",
+  "font_report": "name                                 type              encoding         emb sub uni object ID\n------------------------------------ ----------------- ---------------- --- --- --- ---------\nUONXTV+PTSerif-Regular               CID TrueType      Identity-H       yes yes yes    112  0\nIXRZZV+PTSans-Regular                CID TrueType      Identity-H       yes yes yes    113  0\nVVRDAG+PTSans-Italic                 CID TrueType      Identity-H       yes yes yes    114  0\nASSBDF+PTSerif-Bold                  CID TrueType      Identity-H       yes yes yes    115  0\nEVSLYG+PTSans-Bold                   CID TrueType      Identity-H       yes yes yes    122  0\nWSYVPA+LMMono12-Regular              CID Type 0C       Identity-H       yes yes yes    123  0\nHELIBH+PTSans-Narrow                 CID TrueType      Identity-H       yes yes yes    124  0\nJPCZZH+LMMono8-Regular               CID Type 0C       Identity-H       yes yes yes    138  0\nTSACHP+PTSans-NarrowBold             CID TrueType      Identity-H       yes yes yes    215  0\nLZKXSH+CMMI10                        Type 1            Builtin          yes yes no     344  0\nEVRSBT+CMMI7                         Type 1            Builtin          yes yes no     345  0\nMINGHC+CMR10                         Type 1            Builtin          yes yes no     346  0\nICRTVP+CMSY10                        Type 1            Builtin          yes yes no     347  0\nYQJSDJ+CMEX10                        Type 1            Builtin          yes yes no     351  0\nJLNKAB+CMMI8                         Type 1            Builtin          yes yes no     361  0\nFUBPED+CMR8                          Type 1            Builtin          yes yes no     362  0\nCYMUBM+CMSY8                         Type 1            Builtin          yes yes no     363  0\nMGJXDC+CMMI6                         Type 1            Builtin          yes yes no     364  0\nNAVXGH+CMR7                          Type 1            Builtin          yes yes no     466  0\nQCVHIM+CMR5                          Type 1            Builtin          yes yes no     467  0\nF38                                  Type 3            Custom           yes no  no     485  0\nBMQQDV+DejaVuSans                    Type 3            Custom           yes yes no     491  0\nF38                                  Type 3            Custom           yes no  no     640  0\nLZKXSH+CMMI10                        Type 1            Builtin          yes yes yes    641  0\nF67                                  Type 3            Custom           yes no  no     642  0\nBMQQDV+DejaVuSans                    Type 3            Custom           yes yes no     654  0\nRFCBOL+LMMono10-Italic               CID Type 0C       Identity-H       yes yes yes    868  0\n",
+  "scientific_figures": 12,
+  "scientific_tables": 3,
+  "publication_ready": false,
+  "open_gates": [
+    "editorial metadata",
+    "two empirical figure renderers and restyling",
+    "multiline table row derogations",
+    "Word proportional line spacing equivalence",
+    "synthetic Narrow italic approval"
+  ],
+  "delivered_pdf": "paper/mev_consob.pdf",
+  "tests_command": "/home/danielemdn/miniconda3/envs/main/bin/python -I -m unittest discover -s paper/consob/tests -p test_*.py -v",
+  "preservation_tests_passed": 11,
+  "originals_unchanged": true,
+  "visual_review": {
+    "scope": "Historical title/summary review; current footer crops checked on physical pages 7 and 8 and all 40 editorial pages measured, as recorded in footer_verification.json.",
+    "current_detailed_pages": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "prior_full_document_review": {
+      "overview_pages": 46,
+      "detailed_pages": [
+        1,
+        4,
+        7,
+        13,
+        16,
+        17,
+        19,
+        20,
+        22,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        42
+      ],
+      "scope": "page rasters at 150 dpi; no physical print proof; all-page overview"
+    },
+    "physical_print_proof": false
+  },
+  "source_files": {
+    "paper/mev_consob.tex": "04f3e2b643fd2b72aec5dacf67ca08cde39f38e22e274f91a7a3a6fb8236f22c",
+    "paper/consob/CONFORMITY_REPORT.md": "b7fb9a4df530c3829cb56aebc8d25db78c7e8c341c8c389a031a8d8edfccbd80",
+    "paper/consob/FIGURE_INVENTORY.md": "6e3bbe9f70b938909e4bc353c9af6b81a637ac43ac58028206b585617ffb3504",
+    "paper/consob/FORMAT_COMPARISON.md": "28b1d51ac543e3c43bebc97b9550d48864f4095cb3a70194d4fadf7ff0c28757",
+    "paper/consob/README.md": "a77001828bc44061249f2aeb6c37872544233c7a12ee6de210bec902df258f87",
+    "paper/consob/assets/consob-template-logo.jpeg": "380b01dc8f746bd28a84167e43f48375de5cf8881192f6f7671f9cc899ab2acf",
+    "paper/consob/content/abstract_en.tex": "2918652f1ec92de1baabecc193f688a773d1f85d5a0e53e44de7d8fa73535b9d",
+    "paper/consob/content/body.tex": "d8d01e692282f13788cc96fdc6e3ab3b4176e1638aaa9422273768496a396d81",
+    "paper/consob/content/glossary.tex": "e6651dc20fd290f56fc3f25953cac9a73323ec6842d431b1a2e44a70dde8f703",
+    "paper/consob/content/sintesi_it.tex": "758da9169d3f05d8b3317c331e1dd3ee611c8baf32d94623a60a820dc45ab5d2",
+    "paper/consob/frontmatter/abstracts.tex": "de5d9ef706e15e0c631644e4e963d3f20565046249850b203433db3a82d5d8f0",
+    "paper/consob/frontmatter/cover.tex": "1cf23539685edc84f7b1e4c1aac56b4fec1cd1c1bbd7efd6f9be9b77e1da936e",
+    "paper/consob/frontmatter/institutional.tex": "ace71dd43e82d497d8139d543329240d44bbd3d7b8243ae716ae99a4a0182304",
+    "paper/consob/frontmatter/recent_publications.tex": "f2c52cec9b9d0b3467b2e5d129cdb820e6ed2448d33be1e89d9349f1dc9b169a",
+    "paper/consob/metadata.tex": "11c911f504c6a750f4bbcadcb6eb3f152f456504b12da52a2172e7518332d663",
+    "paper/consob/style/consob.bbx": "1ab4bb01db757b41613a4daf8d8c20d1aa818a432f255085ecff9c4befb7855d",
+    "paper/consob/style/consob.cbx": "820c8e0bf2a66a7ad80687a18a18fc37135801013e725396538c43c980583aad",
+    "paper/consob/style/consob.sty": "796b137e19337fcdf6192c94d99452a66b3ee524d3aa28f3c522358525ebdf15",
+    "paper/consob/tests/citations_fixture.bib": "8e7b6fbecdab2ccb4e84c0ed987fa0d40480eb875961c03b7027fa067efa16f3",
+    "paper/consob/tests/citations_smoke.tex": "793e13ee6394a97899cd562ac0fdd4187478477455759116dcd26d75115af7f2",
+    "paper/consob/tests/editorial_smoke.tex": "2f04fb90564a4ae821745316f697b480361bd8a2fd9f1736ae4a04b2ba97125d",
+    "paper/consob/tests/test_preservation.py": "cf7a6188b3321151c5d30b8f84eafa32711be8491d0641ef4d3591cba6cf11dc",
+    "paper/consob/tests/test_footers.py": "43624dfea3a4e42a7b897f3cba5d6b13e5199c6f65a19cc7cd248a8d7556f07c",
+    "paper/consob/footer_verification.json": "cb0895500593e1499bd230d00372ecc162b3f2d78a27c0233406a57a04086875"
+  },
+  "sources_sha256_recorded_after_final_build": true,
+  "historical_figure_renderer_audit": {
+    "revision": "44dfb45f6cd74353d23d7255b80f1b4de1b208d1",
+    "paths": [
+      "scripts/top_attackers_rank_plot.py",
+      "scripts/profit_distribution_histograms.py"
+    ],
+    "current_pdf_bytes_equal_historical": false,
+    "restored_or_executed": false,
+    "exact_current_input_provenance_verified": false
+  },
+  "independent_spec_review": {
+    "verdict": "PASS for scientific integrity of editorial draft; publication gates remain open",
+    "protocol_bracket_guard_gap": "closed with failing/passing targeted test and layout correction; original builders/validator scope retained",
+    "current_restyled_bracket_pages_visually_checked": [
+      20,
+      21,
+      22
+    ],
+    "scope_note": "Historical review of scientific body and editorial conversion; new Italian summary drafted subsequently on author request and checked locally against current manuscript."
+  },
+  "previous_pdf_before_summary": {
+    "sha256": "993fae9db5c4f4d28551b81d026d6b89566641734c7e9daa07e40080969a8e73",
+    "pages": 46,
+    "backup": "/home/danielemdn/.hermes/profiles/faraday/cache/scratch/mev-sintesi-NUqNqEK8/baseline/mev_consob.pdf"
+  },
+  "summary_it": {
+    "status": "drafted on author request; author review pending",
+    "words": 586,
+    "paragraphs": 5,
+    "unnecessary_acronyms": false,
+    "scientific_scope": "plain-language synthesis of transaction ordering, economic strategies, descriptive empirical evidence and supervisory implications; no new estimates",
+    "english_abstract_and_scientific_body_unchanged": true,
+    "language_layout": "English automatic hyphenation disabled locally in Italian prose; no system packages installed"
+  },
+  "previous_pdf_before_title": {
+    "sha256": "292f9a27e27cc006ff5a82668aac4cb689a3e58e4af2c0db21500ba322988f91",
+    "pages": 47,
+    "backup": "/home/danielemdn/.hermes/profiles/faraday/cache/scratch/mev-title-ZkBogUQo/baseline/mev_consob.pdf"
+  },
+  "italian_title_update": {
+    "title": "Il valore estraibile nei mercati delle cripto-attivit\u00e0: infrastrutture, gestione delle operazioni e strategie di negoziazione",
+    "author_authorized": true,
+    "summary_unchanged": true,
+    "summary_sha256": "758da9169d3f05d8b3317c331e1dd3ee611c8baf32d94623a60a820dc45ab5d2",
+    "new_page_starts": {
+      "Introduction": {
+        "physical_page": 7,
+        "printed_page": 1
+      },
+      "References": {
+        "physical_page": 39,
+        "printed_page": 33
+      }
+    },
+    "visual_pages_checked": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "body_pdf_page_text_unchanged": true
+  }
+}

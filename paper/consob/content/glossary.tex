@@ -1,0 +1,119 @@
+\section*{Glossary of on-chain terms}
+\phantomsection
+\addcontentsline{toc}{section}{Glossary of on-chain terms}
+\begin{consobtableformat}
+\setlength{\tabcolsep}{5pt}
+
+\begin{longtable}{@{}R{3.6cm} >{\raggedright\arraybackslash}p{\dimexpr\linewidth-3.6cm-2\tabcolsep\relax}@{}}
+\caption{Plain-language glossary for core on-chain terminology used in the paper.}
+\label{tab:onchain_glossary}\\
+\consobheadrule
+\multicolumn{1}{@{}H{3.6cm}}{Term} & \consobhead{Simple meaning} \\
+\consobheadrule
+\endfirsthead
+\consobheadrule
+\multicolumn{1}{@{}H{3.6cm}}{Term} & \consobhead{Simple meaning} \\
+\consobheadrule
+\endhead
+\consobheadrule
+\multicolumn{2}{r@{}}{\footnotesize Continued on next page} \\
+\endfoot
+
+\endlastfoot
+Active liquidity & Liquidity whose chosen price range currently contains the pool price. Only active liquidity affects swap execution and earns swap fees. \\
+Address & An alphanumeric identifier to which cryptoassets and on-chain activity are associated. An address is publicly visible but does not, by itself, identify the person or entity controlling it. \\
+Atomic execution & All steps inside a transaction happen together as one indivisible operation: either every step succeeds, or the whole transaction is cancelled and the blockchain state goes back to what it was before. \\
+Automated market maker (AMM) & A trading protocol that prices swaps with a rule based on the pool's token reserves instead of matching buyers and sellers through a traditional order book. Uniswap is the canonical example. \\
+Arbitrum & An Ethereum layer-2 rollup ecosystem in which users submit transactions to a sequencer before data is posted back to Ethereum. In this paper, Arbitrum is relevant because Timeboost makes part of ordering priority explicit through an auction. \\
+Back-run & A transaction placed immediately after another transaction or set of transactions. In this paper, a back-run often trades in the opposite direction after a user swap has moved the pool price. \\
+Base (layer 2) & An Ethereum layer-2 rollup built on the OP Stack. In this paper, Base is relevant because its Flashblocks design subdivides block construction and affects pre-settlement visibility and ordering. \\
+Base fee & The part of an Ethereum transaction fee that is set by the protocol under EIP-1559 and burned rather than paid to the block producer. \\
+Block & A batch of transactions that is ordered, executed, and added to the blockchain as one update to the shared state. \\
+Blockchain & A shared transaction register whose accepted history is replicated across nodes and updated according to a consensus protocol. \\
+Block builder & A specialized actor that assembles candidate Ethereum blocks, chooses transaction ordering, and bids to have its block accepted by the selected proposer. \\
+Block engine & An off-chain routing service, such as Jito's infrastructure on Solana, that receives bundles from searchers and forwards profitable or policy-compliant bundles to participating validators. \\
+Bridge & Infrastructure that moves assets or messages between blockchains. Bridge delays and risks matter for cross-chain MEV because price opportunities can disappear while assets are in transit. \\
+Bribe / tip & A payment offered for priority, inclusion, or a preferred ordering. In Ethereum PBS this can be a direct transfer or priority-fee payment; on Solana bundle systems it is often called a tip. \\
+Bundle & A group of transactions that is submitted as a coordinated package with a chosen internal order, so the transactions are intended to be executed together in the same block. \\
+Burn & A Uniswap liquidity action that removes all or part of an LP position and returns the underlying tokens plus accrued fees. Burns do not move the pool price by themselves. \\
+Calldata & The input data attached to an Ethereum transaction. For swaps, calldata can encode router choices, token paths, recipient addresses, deadlines, and minimum-output or maximum-input constraints. \\
+Centralized exchange (CEX) & A trading venue operated by a company or intermediary, such as Binance or Coinbase. CEX prices are often used as external references for on-chain arbitrage or hedging. \\
+Coinbase transfer & A direct payment to the block producer's fee recipient address. Despite the name, this is unrelated to the Coinbase exchange and is commonly used as an explicit MEV payment. \\
+Concentrated liquidity & The Uniswap v3 design in which liquidity providers choose a price range instead of supplying liquidity across all prices. This makes liquidity more capital efficient but creates tick-specific execution effects. \\
+Consensus & The protocol process by which validators agree on the next valid block and the canonical chain history. \\
+Constant-product rule & The AMM pricing rule in which the product of the two reserves is preserved after accounting for fees. Within one Uniswap v3 tick, virtual reserves follow this rule. \\
+Cross-chain MEV & MEV that depends on execution across multiple blockchains, bridges, or liquidity venues rather than on a single chain's transaction queue. \\
+Cryptoasset / token & A digitally represented asset recorded through blockchain infrastructure. A native asset belongs to the base protocol; a token is generally created and managed by a smart contract. \\
+Decentralized exchange (DEX) & An on-chain trading venue implemented with smart contracts. Users trade directly against the protocol's liquidity rather than through a centralized operator. \\
+DeFi protocol & A smart-contract application that provides financial services on-chain, such as trading, lending, borrowing, or derivatives, without relying on a traditional centralized intermediary. \\
+Direct transfer & An explicit on-chain payment included in a transaction or bundle, often used to pay a builder, proposer, or validator for inclusion. \\
+Event-level diagnostic & An empirical check that evaluates each detected on-chain event using its own observed parameters rather than comparing all observations to one common calibration. \\
+Exclusive order flow (EOF) & Transaction flow that is sent privately to a limited set of wallets, builders, relays, or auctions instead of being broadcast to the public mempool. The first party to see it may be able to internalize its MEV. \\
+Fee tier & The swap fee charged by a Uniswap pool, such as 0.01\%, 0.05\%, 0.3\%, or 1\%. Higher fee tiers make some strategies more expensive and give liquidity providers more fee income. \\
+Fee accrual & The process by which swap fees are assigned to LP positions in proportion to their share of active liquidity. Accrued fees are realized when the position is collected or burned. \\
+Fee-on-input & A fee convention in which the pool withholds the fee from the trader's input token before updating the price. The formulas write the effective input as \(r\) times the raw input, where \(r=1-f\). \\
+Finality & The condition after which a blockchain transaction is treated as settled and reversal becomes impossible under the protocol's normal operation or sufficiently unlikely under the chain's security assumptions. \\
+Flash loan & An uncollateralized loan that must be borrowed, used, and repaid inside the same transaction. If repayment fails, the whole transaction reverts, so the lender is not left with credit exposure. \\
+Flashblocks & A Base block-building design that subdivides block construction into very short intervals, changing who sees and orders transactions before final publication. \\
+Front-run & A transaction placed immediately before a target transaction. In a sandwich, the front-run moves the pool price against the user before the user's swap executes. \\
+Gas & The resource unit used to pay for computation and storage in Ethereum-style chains. Higher gas payments can make a transaction more attractive for inclusion but reduce the searcher's net profit. \\
+Gulf Stream & Solana's transaction-forwarding design, in which transactions are routed toward upcoming leaders instead of waiting in a broadly visible public mempool. \\
+Hedging & Taking an offsetting position, often on another venue, to reduce the price risk created by an on-chain strategy. JIT liquidity providers may hedge because they temporarily take the other side of the user's swap. \\
+Inclusion & The act of placing a transaction or bundle into a block. MEV profits are only realized if the relevant transactions are included in the intended order. \\
+Inventory & The tokens or assets a trader already holds on a venue or chain. Cross-chain arbitrage often requires inventory to be pre-positioned because bridge transfers are too slow. \\
+Jito & A Solana infrastructure stack that provides a block engine and bundle-routing channel used by searchers and validators. \\
+Just-in-Time (JIT) liquidity & A strategy in which a searcher adds concentrated liquidity immediately before a large swap, collects a share of the swap fees, and removes the liquidity immediately afterward. \\
+Layer 1 / Layer 2 & A layer-1 chain, such as Ethereum mainnet, provides base settlement and consensus. A layer-2 system, such as a rollup, executes transactions elsewhere and posts data or proofs back to the layer 1. \\
+Leader & The Solana validator scheduled to produce an upcoming block. Leaders have privileged visibility and ordering power over transactions routed to them. \\
+Liquidity pool & A smart contract holding two or more tokens that traders can swap against. In an AMM, the pool's reserves determine the execution price. \\
+Liquidity multiple & The model's measure of how large a temporary JIT position is relative to existing active liquidity. For example, \(\alpha=1\) means the searcher doubles active liquidity and owns half of the active range. \\
+Liquidity provider (LP) & A user or bot that deposits tokens into a liquidity pool and earns fees from trades that use that liquidity. Passive LPs keep liquidity available over time; JIT LPs provide it briefly around a target trade. \\
+Liquidity taker (LT) & A trader whose swap consumes liquidity from a pool. In this paper the large user swap targeted by MEV strategies is the liquidity-taking trade. \\
+Maximal Extractable Value (MEV) & The surplus that can be captured by controlling transaction inclusion, ordering, or execution around other users' transactions. \\
+Mempool & The waiting area where not-yet-confirmed transactions sit before they are included in a block. Actors who can observe this flow may try to reorder or react to those transactions. \\
+MEV-Boost & The widely used Ethereum PBS middleware in which builders send candidate block headers and bids through relays, and proposers choose among them. \\
+Mint & A Uniswap liquidity action that creates or increases an LP position by depositing the required tokens for a chosen price range. \\
+Mixed JIT+sandwich bundle & A bundle that combines a sandwich front-run/back-run with temporary JIT liquidity, allowing the searcher to capture both price-impact profit and part of the victim swap's fee income. \\
+Node & A computer running blockchain software that stores, relays, or verifies network data. Node roles and access to transaction flow differ across architectures. \\
+Oracle & A mechanism that supplies external data to a smart contract, most often a price. If the oracle is slow, manipulable, or based on a thin market, it can create profitable attack opportunities. \\
+OP Stack chains & Layer-2 rollups built with the Optimism OP Stack software stack. They usually route transactions through a sequencer before posting data back to Ethereum, so pre-trade visibility is concentrated in the sequencing layer. \\
+Order flow & The stream of user transactions or trading requests before they are executed. Who sees order flow first is central to MEV. \\
+Order-flow auction & A mechanism that sells or allocates access to transaction flow, often letting builders or searchers compete for the right to execute around it. \\
+Passive liquidity & Liquidity that remains in a pool over time and is exposed to ordinary trading, price movements, and adverse selection, unlike JIT liquidity that appears only around a target trade. \\
+Pool reserves & The token balances available inside an AMM pool. In the simplified constant-product view, reserves determine how much output a swap receives. \\
+Price impact & The change in the execution price caused by a trade consuming liquidity from a pool. Larger trades and thinner liquidity create larger price impact. \\
+Priority fee & The part of an Ethereum transaction fee paid to the block producer as a tip for inclusion. Searchers can use priority fees to compete for ordering. \\
+Priority-gas auction & Competition in the public mempool where searchers raise gas tips to obtain earlier inclusion or a preferred transaction position. \\
+Private mempool & A transaction queue visible only to a restricted actor, such as a sequencer or builder, rather than to the whole network. \\
+Private key & The secret cryptographic credential used to authorize transactions from an address. Whoever controls it can normally control the associated on-chain assets. \\
+Private RPC endpoint & An RPC submission route that sends transactions directly to a private intermediary, builder, or protection service instead of broadcasting them through the public mempool. \\
+Proposer & The Ethereum validator selected by consensus to propose the next block. Under PBS, the proposer usually chooses among blocks built by specialized builders. \\
+Proposer--Builder Separation (PBS) & An Ethereum architecture that separates the validator who proposes a block from the builder who constructs the block and chooses transaction ordering. \\
+Relay & An intermediary in MEV-Boost that receives candidate blocks from builders, checks them, and passes bids or headers to proposers. \\
+Revert & A failed Ethereum-style transaction outcome in which state changes are undone. Users may still pay gas for the failed attempt, but the intended swap or contract action does not settle. \\
+Rollup & A layer-2 blockchain that executes transactions off Ethereum mainnet and later posts data or proofs back to Ethereum. Rollups often have centralized or restricted sequencers. \\
+Router & A smart contract or wallet service that chooses how to route a user's trade across pools, aggregators, or private execution paths. \\
+RPC node & A server that exposes a blockchain's remote procedure call interface, so wallets, bots, and applications can read chain data and submit transactions to the network. RPC operators may see transaction flow before it reaches block producers or public routing channels. \\
+Sandwich attack & A strategy in which the searcher trades before and after a user's visible swap, worsening the user's execution and capturing part of the induced price movement. \\
+Searcher & A bot operator or trading firm that scans order flow and blockchain state for profitable MEV opportunities, then submits transactions or bundles to capture them. \\
+Sequencer & The actor, common on rollups, that receives user transactions, orders them, executes them, and later posts the result or data to a settlement chain. \\
+Settlement & The point at which executed transactions become part of the accepted chain state. Before settlement, ordering and inclusion can still be contested. \\
+Single-tick approximation & A simplifying assumption that every relevant swap leg stays inside one Uniswap v3 tick, so active liquidity is constant and the formulas reduce to constant-product updates. \\
+Slippage tolerance & The maximum execution deterioration a user allows before her transaction reverts, often implemented through a minimum-output or maximum-input condition. \\
+Smart contract & A program stored on the blockchain that executes automatically when called. DeFi protocols are built from smart contracts that enforce trading, lending, and settlement rules in code. \\
+Solver & An off-chain actor that finds and executes a route for a user intent or cross-chain trade, often using its own inventory and execution infrastructure. \\
+Square-root price & The Uniswap v3 price variable \(S=\sqrt{P}\). It is useful because token amounts and liquidity changes have simple formulas in terms of \(S\) within a tick. \\
+Swap & A trade that exchanges one token for another through a pool, router, or exchange. In Uniswap, swaps are the actions that move the pool price. \\
+Tick boundary & The edge of a Uniswap v3 price interval. When price reaches a boundary, active liquidity can change before execution continues in the next tick. \\
+Tick / tick range & A discrete price interval in Uniswap v3. Liquidity is active only when the current price lies inside the LP's chosen tick range. \\
+Tick crossing & A swap moving the price across one or more tick boundaries. Crossing a tick can change active liquidity, so single-tick formulas become only an approximation. \\
+Timeboost & Arbitrum's express-lane auction for ordering priority on top of the sequencer, making part of transaction ordering an explicit auction. \\
+Transaction & A signed instruction submitted to a blockchain, such as a token transfer, swap, mint, burn, or smart-contract call. \\
+Uniswap v3 & A decentralized exchange protocol whose pools use concentrated liquidity and fee tiers. Its tick structure is central to the paper's JIT and sandwich analysis. \\
+Validator & A node participating in consensus by checking blocks and, when selected, proposing or producing blocks. Validators can receive MEV payments directly or through intermediaries. \\
+Virtual reserves & The reserve-like quantities implied by Uniswap v3's active liquidity and square-root price inside a tick. They allow within-tick execution to be treated like a constant-product AMM. \\
+Victim swap & The user swap targeted or used by a searcher. The term indicates the swap around which a bundle is built, although in pure JIT the user may receive better execution rather than being harmed. \\
+Wallet & Software or a service that constructs and signs blockchain transactions by controlling cryptographic keys. The assets remain recorded on the blockchain rather than being stored literally inside the wallet. \\
+\end{longtable}
+\end{consobtableformat}
+

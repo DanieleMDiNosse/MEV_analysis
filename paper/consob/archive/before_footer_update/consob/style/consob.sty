@@ -1,0 +1,140 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{consob}[2026/10/29 Local Quaderni FinTech adaptation]
+\RequirePackage{iftex}
+\ifLuaTeX\else\PackageError{consob}{LuaLaTeX is required}{Compile with latexmk -lualatex.}\fi
+\RequirePackage{fontspec}
+\RequirePackage{fix-cm}
+\setmainfont{PT Sans}
+\setsansfont{PT Sans}
+\newfontfamily\consobserif{PT Serif}
+% PT Sans Narrow ships only upright regular/bold; italic is explicit slant.
+\newfontfamily\consobnarrow{PT Sans Narrow}[ItalicFont={PT Sans Narrow},ItalicFeatures={FakeSlant=0.2},BoldItalicFont={PT Sans Narrow Bold},BoldItalicFeatures={FakeSlant=0.2}]
+\RequirePackage{geometry}
+\makeatletter\@twosidetrue\@mparswitchtrue\makeatother
+\geometry{a4paper,twoside,inner=2.4007cm,outer=5.551cm,top=4.0005cm,bottom=2.981cm,footskip=1.4cm}
+\newcommand{\consobwidegeometry}{\clearpage\newgeometry{inner=2.4cm,outer=2.4cm,top=4.0005cm,bottom=2.981cm,footskip=1.4cm}\setlength{\headwidth}{\textwidth}}
+\newcommand{\consobordinarygeometry}{\clearpage\restoregeometry\setlength{\headwidth}{\textwidth}}
+\RequirePackage[table]{xcolor}
+\definecolor{consobblue}{HTML}{00437A}
+\definecolor{consobbluegray}{HTML}{455F7B}
+\definecolor{consobgray}{HTML}{737373}
+\definecolor{consoblightgray}{HTML}{ABABAB}
+\definecolor{consoborange}{HTML}{E57200}
+\definecolor{consobtableband}{HTML}{EFF4FF}
+% Shared official series palette; names identify rendering roles, not data.
+\definecolor{consobseriesblue}{HTML}{1D2D51}
+\definecolor{consobseriespaleblue}{HTML}{E5EAEE}
+\definecolor{consobseriesgray}{HTML}{909BA6}
+\definecolor{consobseriespalegray}{HTML}{F4F5F6}
+\definecolor{consobseriesorange}{HTML}{F39200}
+\definecolor{consobseriespaleorange}{HTML}{FEF4E5}
+\definecolor{consobseriesgreen}{HTML}{00663A}
+\definecolor{consobseriespalegreen}{HTML}{E5F0EB}
+\definecolor{consobseriesred}{HTML}{990033}
+\definecolor{consobseriespalered}{HTML}{F5E5EA}
+\definecolor{consobgrid}{HTML}{D9D9D9}
+% Requires strict changepage in the driver: evaluate parity on the float's page.
+\newenvironment{consobwide}{\begin{adjustwidth*}{0pt}{-3.1503cm}\begin{minipage}{16.2cm}}{\end{minipage}\end{adjustwidth*}}
+% PGF's default numeric ticks use math mode (Computer Modern), even when
+% the surrounding font is PT Sans. These charts have finite decimal ticks.
+\AtBeginDocument{\pgfplotsset{every axis/.append style={font=\fontsize{12}{14}\selectfont,label style={text=black},tick label style={text=black},yticklabel={\pgfmathprintnumber[assume math mode=true]{\tick}}}}}
+% FinTech CorGraRA: 264/240 proportional spacing, 120 twips after.
+% 13.6pt is the article 11pt single-line baseline, NOT a Word measurement.
+% Its 1.1 factor is an explicit LaTeX approximation pending Word/PDF comparison.
+\newdimen\consobsinglebaseline
+\consobsinglebaseline=13.6pt
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{11pt}{1.1\consobsinglebaseline}\abovedisplayskip=11pt\belowdisplayskip=11pt\abovedisplayshortskip=0pt\belowdisplayshortskip=7pt}
+\makeatother
+\AtBeginDocument{\normalsize\setlength{\parindent}{1.4cm}\setlength{\parskip}{6pt}}
+% Allow a second line-breaking pass without shrinking fonts or changing words.
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+% Avoid isolated one/two-line paragraph endings and page-break hyphenation.
+\clubpenalty=10000
+\widowpenalties 2 10000 10000
+\displaywidowpenalty=10000
+\brokenpenalty=10000
+\RequirePackage{indentfirst}
+\RequirePackage{titlesec}
+\newcommand{\consobnohyphens}{\hyphenpenalty=10000\exhyphenpenalty=10000}
+% OOXML indents in twips: 340/340; 794/454; 794/0.
+% 20 twips = 1bp (Word/PostScript point); preserve physical indents.
+% Label fields implement the hanging offsets.
+\titleformat{\section}[hang]{\consobserif\fontsize{13.5}{16}\selectfont\color{consobblue}\rightskip=0pt plus1fil\parfillskip=0pt\consobnohyphens}{\makebox[17bp][l]{\thesection}}{0pt}{}
+\titlespacing{\section}{0pt}{14pt}{12pt}
+\titleformat{\subsection}[hang]{\consobserif\fontsize{12}{14}\selectfont\color{consobbluegray}\rightskip=0pt plus1fil\parfillskip=0pt\consobnohyphens}{\makebox[22.7bp][l]{\thesubsection}}{0pt}{}
+\titlespacing{\subsection}{17bp}{6pt}{6pt}
+\titleformat{\subsubsection}[hang]{\consobserif\fontsize{11}{14}\selectfont\itshape\color{consobblue}\rightskip=0pt plus1fil\parfillskip=0pt\consobnohyphens}{}{0pt}{}
+\titlespacing{\subsubsection}{39.7bp}{14pt}{6pt}
+\titlespacing{\paragraph}{0pt}{20pt}{.75em}
+\setcounter{secnumdepth}{2}
+% Deliberately do not copy negative right indents from floating Word frames.
+\makeatletter
+\newcommand{\consobdisplayheading}[3]{\par\begingroup\consobserif\fontsize{#1}{#1}\selectfont\color{#2}\consobnohyphens\raggedleft\noindent #3\par\endgroup\nobreak\vspace{30pt}\@afterindenttrue\@afterheading}
+\makeatother
+\newcommand{\consobchapter}[1]{\consobdisplayheading{24}{consobgray}{#1}}
+% Outer-edge headings: 2.4cm from the physical edge on either printed parity.
+\makeatletter
+\newcommand{\consobouterheading}[1]{\par\begingroup
+  \checkoddpage\consobserif\fontsize{20}{20}\selectfont
+  \color{consoborange}\consobnohyphens\noindent
+  \ifoddpage
+    \makebox[\textwidth][l]{\parbox{\dimexpr\paperwidth-4.8cm\relax}{\raggedleft #1}}%
+  \else
+    \makebox[\textwidth][r]{\parbox{\dimexpr\paperwidth-4.8cm\relax}{\raggedright #1}}%
+  \fi\par\endgroup\nobreak\vspace{30pt}\@afterindenttrue\@afterheading}
+\makeatother
+\newcommand{\consobbibliographyheading}[1]{\consobouterheading{#1}}
+\newcommand{\consobappendixheading}[1]{\consobouterheading{#1}}
+% fontspec LetterSpace is a percent of font size: 3.75 at 8pt = .3pt.
+\newcommand{\consobnotefont}{\consobnarrow\fontsize{8}{10}\selectfont\addfontfeatures{LetterSpace=3.75}}
+\makeatletter
+\renewcommand\footnotesize{\@setfontsize\footnotesize{8pt}{10pt}}
+\renewcommand\@makefnmark{\hbox{\raisebox{4pt}{\normalfont\fontsize{8}{8}\selectfont\@thefnmark}}}
+\renewcommand\@makefntext[1]{\consobnotefont\setlength{\parindent}{0pt}\setlength{\parskip}{3pt}\leftskip=.5cm\noindent\llap{\makebox[.5cm][l]{\normalfont\fontsize{8}{10}\selectfont\@thefnmark}}#1}
+\makeatother
+\RequirePackage{caption}
+\DeclareCaptionFont{consobbody}{\consobnarrow\fontsize{8}{10}\selectfont\addfontfeatures{LetterSpace=3.75}\consobnohyphens}
+\DeclareCaptionFont{consobtitle}{\consobnarrow\fontsize{9}{11}\selectfont\bfseries\addfontfeatures{LetterSpace=3.333333}\consobnohyphens}
+\captionsetup{font=consobbody,labelfont=consobtitle,justification=justified,singlelinecheck=false}
+\captionsetup[figure]{position=top,skip=6pt}
+\captionsetup[table]{position=top,skip=6pt}
+% Standard \caption remains complete at 8pt; split title/body only explicitly.
+\newcommand{\consobcaption}[2]{\caption[{#1}]{{\consobnarrow\fontsize{9}{11}\selectfont\bfseries\addfontfeatures{LetterSpace=3.333333}#1}\par #2}}
+\newcommand{\consobsource}[1]{\par\begingroup\consobnotefont\consobnohyphens\setlength{\parindent}{0pt}\leftskip=0pt\rightskip=0pt\parfillskip=0pt plus1fil\noindent #1\par\endgroup}
+\newenvironment{consobbox}[1]{\par\begingroup\noindent{\consobserif\fontsize{14}{16}\selectfont\bfseries\color{consobgray}\addfontfeatures{LetterSpace=2.142857}#1\par}\nobreak\vspace{12pt}\fontsize{10}{14}\selectfont\setlength{\parindent}{1cm}}{\par\endgroup}
+\RequirePackage{array}
+\RequirePackage{colortbl}
+\newcommand{\consobtablefont}{\consobnarrow\fontsize{8}{8}\selectfont\color{black}\setlength{\parindent}{0pt}\setlength{\parskip}{0pt}}
+% A .5cm strut yields exact .5cm rows ONLY for single-line fitting cells.
+% Taller content is not clipped or silently shrunk: it requires review/derogation.
+\newcommand{\consobtablesetup}{\consobtablefont\renewcommand{\arraystretch}{1}\setlength{\extrarowheight}{0pt}\setbox\strutbox=\hbox{\vrule height .35cm depth .15cm width 0pt}\rowcolors{2}{consobtableband}{white}\arrayrulecolor{consobblue}\setlength{\arrayrulewidth}{.5pt}}
+\newenvironment{consobtableformat}{\begingroup\consobtablesetup}{\endgroup}
+\newcolumntype{M}[1]{>{\raggedright\arraybackslash}m{#1}}
+\newcolumntype{R}[1]{>{\color{consobblue}\raggedright\arraybackslash}m{#1}}
+\newcolumntype{H}[1]{>{\color{consobblue}\bfseries\raggedright\arraybackslash}p{#1}}
+\newcommand{\consobhead}[1]{{\color{consobblue}\bfseries #1}}
+\newcommand{\consobrowtitle}[1]{{\color{consobblue}#1}}
+\newcommand{\consobtotal}[1]{{\color{consobblue}\bfseries\itshape #1}}
+\newcommand{\consobheadrule}{\hline}
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}
+% Vertical separators at the ordinary text column's outer edge. Editorial
+% blocks occupy the outer margin; page numbers remain inside the column.
+\newcommand{\consobfooterfont}{\consobnarrow\fontsize{8}{10}\selectfont}
+\newcommand{\consobevenfooter}{\consobfooterfont
+  \makebox[0pt][r]{\parbox[b]{2.9cm}{\raggedleft
+    \textcolor{consobblue}{\PublicationSeries}\par
+    N.\ \PublicationNumber\par\PublicationDate}\hspace{6pt}}%
+  \rule[-6pt]{.4pt}{30pt}\hspace{6pt}\thepage}
+\newcommand{\consoboddfooter}{\consobfooterfont
+  \thepage\hspace{6pt}\rule[-6pt]{.4pt}{30pt}%
+  \makebox[0pt][l]{\hspace{6pt}\parbox[b]{2.9cm}{\raggedright
+    \textcolor{consobblue}{\PaperShortTitle}}}}
+% Numeric-only front/end matter must not inherit editorial footer fields.
+\fancyfoot[LE,RO]{\consobfooterfont\thepage}
+\fancypagestyle{consobnumeric}{\fancyhf{}\fancyfoot[LE,RO]{\consobfooterfont\thepage}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[LE,RO]{\consobfooterfont\thepage}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}
+\fancypagestyle{consobeditorial}{\fancyhf{}\fancyfoot[LE]{\consobevenfooter}\fancyfoot[RO]{\consoboddfooter}\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}}
+\endinput

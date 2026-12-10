@@ -1,0 +1,810 @@
+/* ==========================================================================
+   CONSOB Institutional Theme for Reveal.js (100% Offline)
+   Palette and typography aligned with paper/consob/style/consob.sty
+   ========================================================================== */
+
+@font-face {
+  font-family: "PT Sans";
+  src: url("../assets/fonts/PTS55F.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Sans";
+  src: url("../assets/fonts/PTS56F.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Sans";
+  src: url("../assets/fonts/PTS75F.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Serif";
+  src: url("../assets/fonts/PTF55F.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Serif";
+  src: url("../assets/fonts/PTF75F.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Sans Narrow";
+  src: url("../assets/fonts/PTN57F.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "PT Sans Narrow";
+  src: url("../assets/fonts/PTN77F.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --consob-blue: #00437A;
+  --consob-navy: #1D2D51;
+  --consob-bluegray: #455F7B;
+  --consob-orange: #E57200;
+  --consob-amber: #F39200;
+  --consob-green: #00663A;
+  --consob-red: #990033;
+  --consob-text: #1E293B;
+  --consob-muted: #5B6775;
+  --consob-light: #8A96A3;
+  --consob-border: #D5DFEA;
+  --consob-surface: #F7F9FC;
+
+  --tint-blue: #EFF4FF;
+  --tint-navy: #E5EAEE;
+  --tint-orange: #FEF4E5;
+  --tint-green: #E5F0EB;
+  --tint-red: #F5E5EA;
+  --tint-gray: #F4F5F6;
+
+  --font-sans: "PT Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "PT Serif", Georgia, "Times New Roman", serif;
+  --font-narrow: "PT Sans Narrow", "PT Sans", sans-serif;
+}
+
+html, body {
+  background: #E9EEF4;
+  font-family: var(--font-sans);
+  color: var(--consob-text);
+}
+
+.reveal-viewport {
+  background: #E9EEF4;
+}
+
+.reveal {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  color: var(--consob-text);
+  line-height: 1.42;
+}
+
+/* Restore semantic emphasis cleared by reveal/reset.css */
+.reveal strong,
+.reveal b {
+  font-weight: 700;
+}
+
+.reveal em,
+.reveal i {
+  font-style: italic;
+}
+
+.reveal sub {
+  font-size: 0.72em;
+  vertical-align: sub;
+  line-height: 0;
+}
+
+.reveal sup {
+  font-size: 0.72em;
+  vertical-align: super;
+  line-height: 0;
+}
+
+.reveal .slides {
+  text-align: left;
+}
+
+.reveal .slides > section {
+  box-sizing: border-box;
+  width: 1280px;
+  height: 720px;
+  padding: 0;
+  background: #FFFFFF;
+  border-radius: 2px;
+  box-shadow: 0 12px 36px rgba(15, 35, 65, 0.12);
+  overflow: hidden;
+  display: flex !important;
+  flex-direction: column;
+}
+
+.reveal .slides > section.future,
+.reveal .slides > section.past {
+  pointer-events: none;
+}
+
+/* Progress bar & controls */
+.reveal .progress {
+  height: 4px;
+  background: rgba(0, 67, 122, 0.12);
+  color: var(--consob-orange);
+}
+
+.reveal .controls {
+  color: var(--consob-blue);
+  bottom: 8px;
+  right: 10px;
+  transform: scale(0.62);
+  transform-origin: bottom right;
+}
+
+.reveal .controls button {
+  opacity: 0.42;
+}
+.reveal .controls button:hover {
+  opacity: 0.9;
+}
+
+/* Top institutional accent strip on content slides */
+.slide-topbar {
+  height: 6px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--consob-blue) 0%, var(--consob-blue) 84%, var(--consob-orange) 84%, var(--consob-orange) 100%);
+  flex-shrink: 0;
+}
+
+.slide-topbar.backup-bar {
+  background: linear-gradient(90deg, var(--consob-bluegray) 0%, var(--consob-bluegray) 84%, var(--consob-light) 84%, var(--consob-light) 100%);
+}
+
+/* Slide header */
+.slide-header {
+  padding: 20px 44px 12px 44px;
+  border-bottom: 1px solid var(--consob-border);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+.header-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.slide-kicker {
+  font-family: var(--font-narrow);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--consob-orange);
+  margin: 0 0 4px 0;
+}
+
+.slide-kicker.backup {
+  color: var(--consob-bluegray);
+}
+
+.slide-title {
+  font-family: var(--font-serif);
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 1.18;
+  color: var(--consob-blue);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.header-logo {
+  height: 36px;
+  width: auto;
+  opacity: 0.76;
+  flex-shrink: 0;
+  mix-blend-mode: multiply;
+}
+
+/* Main body container */
+.slide-body {
+  flex: 1;
+  padding: 20px 44px 14px 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 14px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Footer */
+.slide-footer {
+  height: 36px;
+  padding: 0 92px 0 44px;
+  border-top: 1px solid #E6ECF3;
+  background: #FAFBFD;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-narrow);
+  font-size: 13px;
+  color: var(--consob-muted);
+  flex-shrink: 0;
+}
+
+.slide-footer .footer-num {
+  font-weight: 700;
+  color: var(--consob-blue);
+  letter-spacing: 0.04em;
+}
+
+.slide-footer .footer-num.backup {
+  color: var(--consob-bluegray);
+}
+
+/* ==========================================================================
+   Cover Slide (Slide 1)
+   ========================================================================== */
+.cover-slide {
+  display: flex !important;
+  flex-direction: row !important;
+  position: relative;
+}
+
+.cover-stripe {
+  width: 24px;
+  background: linear-gradient(180deg, var(--consob-blue) 0%, var(--consob-blue) 76%, var(--consob-orange) 76%, var(--consob-orange) 100%);
+  flex-shrink: 0;
+}
+
+.cover-main {
+  flex: 1;
+  padding: 46px 64px 42px 58px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+
+.cover-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.cover-logo {
+  height: 112px;
+  width: auto;
+  mix-blend-mode: multiply;
+}
+
+.cover-badge {
+  font-family: var(--font-narrow);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--consob-blue);
+  background: var(--tint-blue);
+  border: 1px solid #C6D8F0;
+  padding: 7px 14px;
+  border-radius: 4px;
+  margin-top: 6px;
+}
+
+.cover-center {
+  margin: 10px 0 8px 0;
+  max-width: 1020px;
+}
+
+.cover-title {
+  font-family: var(--font-serif);
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--consob-blue);
+  margin: 0 0 14px 0;
+}
+
+.cover-subtitle {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--consob-bluegray);
+  margin: 0 0 24px 0;
+}
+
+.cover-thesis {
+  background: var(--consob-surface);
+  border-left: 4px solid var(--consob-orange);
+  padding: 15px 20px;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--consob-text);
+  border-radius: 0 6px 6px 0;
+  max-width: 920px;
+}
+
+.cover-bottom {
+  border-top: 1px solid var(--consob-border);
+  padding-top: 18px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.cover-authors {
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--consob-text);
+}
+
+.cover-authors strong {
+  color: var(--consob-blue);
+}
+
+.cover-meta {
+  text-align: right;
+  font-family: var(--font-narrow);
+  font-size: 15px;
+  color: var(--consob-muted);
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   Reusable Layout Components
+   ========================================================================== */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.grid-2-wide-left {
+  display: grid;
+  grid-template-columns: 1.35fr 0.95fr;
+  gap: 22px;
+  align-items: stretch;
+}
+
+.grid-2-wide-right {
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr;
+  gap: 22px;
+  align-items: stretch;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.card {
+  background: #FFFFFF;
+  border: 1px solid var(--consob-border);
+  border-radius: 8px;
+  padding: 15px 18px;
+  box-sizing: border-box;
+}
+
+.card.surface {
+  background: var(--consob-surface);
+}
+
+.card.accent-blue {
+  border-top: 4px solid var(--consob-blue);
+}
+.card.accent-orange {
+  border-top: 4px solid var(--consob-orange);
+}
+.card.accent-green {
+  border-top: 4px solid var(--consob-green);
+}
+.card.accent-red {
+  border-top: 4px solid var(--consob-red);
+}
+.card.accent-navy {
+  border-top: 4px solid var(--consob-navy);
+}
+
+.card.left-blue {
+  border-left: 4px solid var(--consob-blue);
+}
+.card.left-orange {
+  border-left: 4px solid var(--consob-orange);
+}
+.card.left-green {
+  border-left: 4px solid var(--consob-green);
+}
+.card.left-red {
+  border-left: 4px solid var(--consob-red);
+}
+
+.card-tag {
+  display: inline-block;
+  font-family: var(--font-narrow);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 3px;
+  margin-bottom: 7px;
+}
+
+.tag-blue { background: var(--tint-blue); color: var(--consob-blue); }
+.tag-orange { background: var(--tint-orange); color: #B85600; }
+.tag-green { background: var(--tint-green); color: var(--consob-green); }
+.tag-red { background: var(--tint-red); color: var(--consob-red); }
+.tag-navy { background: var(--tint-navy); color: var(--consob-navy); }
+
+.card h3 {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--consob-blue);
+  margin: 0 0 8px 0;
+  line-height: 1.24;
+}
+
+.card p {
+  margin: 0 0 7px 0;
+  font-size: 16.5px;
+  line-height: 1.4;
+}
+
+.card p:last-child {
+  margin-bottom: 0;
+}
+
+.clean-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: 16.5px;
+  line-height: 1.42;
+}
+
+.clean-list li {
+  margin-bottom: 6px;
+}
+
+.clean-list li:last-child {
+  margin-bottom: 0;
+}
+
+.clean-list.compact {
+  font-size: 15.5px;
+  line-height: 1.36;
+}
+
+.clean-list.compact li {
+  margin-bottom: 4px;
+}
+
+/* Highlight banner / callout */
+.takeaway-bar {
+  background: var(--tint-blue);
+  border-left: 5px solid var(--consob-blue);
+  border-radius: 0 7px 7px 0;
+  padding: 12px 18px;
+  font-size: 17px;
+  line-height: 1.38;
+  color: var(--consob-navy);
+}
+
+.takeaway-bar.orange {
+  background: var(--tint-orange);
+  border-left-color: var(--consob-orange);
+  color: #3D2200;
+}
+
+.takeaway-bar.green {
+  background: var(--tint-green);
+  border-left-color: var(--consob-green);
+  color: #0B3622;
+}
+
+.takeaway-bar.dark {
+  background: var(--consob-blue);
+  border-left: 5px solid var(--consob-orange);
+  color: #FFFFFF;
+}
+
+.takeaway-bar strong {
+  font-weight: 700;
+}
+
+/* KPI stat cards */
+.kpi-card {
+  background: var(--consob-surface);
+  border: 1px solid var(--consob-border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kpi-value {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--consob-blue);
+  line-height: 1.1;
+}
+
+.kpi-value.orange { color: var(--consob-orange); }
+.kpi-value.red { color: var(--consob-red); }
+.kpi-value.green { color: var(--consob-green); }
+
+.kpi-label {
+  font-size: 14.5px;
+  line-height: 1.32;
+  color: var(--consob-text);
+}
+
+.kpi-sub {
+  font-family: var(--font-narrow);
+  font-size: 13px;
+  color: var(--consob-muted);
+}
+
+/* Tables */
+.consob-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.34;
+}
+
+.consob-table thead th {
+  background: var(--consob-blue);
+  color: #FFFFFF;
+  font-family: var(--font-narrow);
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: 0.03em;
+  text-align: left;
+  padding: 9px 11px;
+  border-bottom: 2px solid var(--consob-navy);
+}
+
+.consob-table tbody td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--consob-border);
+  vertical-align: top;
+}
+
+.consob-table tbody tr:nth-child(even) {
+  background: #F4F7FC;
+}
+
+.consob-table tbody td.num,
+.consob-table thead th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.consob-table.compact {
+  font-size: 14px;
+  line-height: 1.28;
+}
+.consob-table.compact thead th {
+  padding: 7px 9px;
+  font-size: 13.5px;
+}
+.consob-table.compact tbody td {
+  padding: 7px 9px;
+}
+
+.pill-inline {
+  display: inline-block;
+  font-family: var(--font-narrow);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.pill-green { background: var(--tint-green); color: var(--consob-green); }
+.pill-red { background: var(--tint-red); color: var(--consob-red); }
+.pill-orange { background: var(--tint-orange); color: #B85600; }
+.pill-blue { background: var(--tint-blue); color: var(--consob-blue); }
+.pill-gray { background: var(--tint-navy); color: var(--consob-navy); }
+
+/* Figures & SVG containers */
+.figure-frame {
+  background: #FFFFFF;
+  border: 1px solid var(--consob-border);
+  border-radius: 8px;
+  padding: 10px 12px 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.figure-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  margin: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.figure-caption {
+  font-family: var(--font-narrow);
+  font-size: 13px;
+  color: var(--consob-muted);
+  margin-top: 6px;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.svg-box {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.svg-box svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Smooth, sober Reveal.js fragment animations */
+.reveal .fragment {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.reveal .fragment.fade-up {
+  transform: translateY(12px);
+}
+.reveal .fragment.fade-up.visible {
+  transform: translateY(0);
+}
+
+/* SVG fragment support */
+.reveal svg .fragment {
+  opacity: 0;
+  transition: opacity 0.38s ease;
+}
+.reveal svg .fragment.visible {
+  opacity: 1;
+}
+
+/* Subtle emphasis box on Slide 11 lane headers */
+.lane-card {
+  border: 1px solid var(--consob-border);
+  border-radius: 8px;
+  padding: 12px 16px 10px 16px;
+  background: #FFFFFF;
+}
+
+.lane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.lane-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Links to Backup slides on Slide 15 */
+.qa-links {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-narrow);
+  font-size: 14px;
+  color: var(--consob-muted);
+}
+
+.qa-links a {
+  color: var(--consob-blue);
+  background: var(--tint-blue);
+  border: 1px solid #C6D8F0;
+  border-radius: 4px;
+  padding: 3px 10px;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.qa-links a:hover {
+  background: var(--consob-blue);
+  color: #FFFFFF;
+}
+
+/* Math styling for Backup B & C (pure HTML/CSS, offline) */
+.formula-box {
+  background: var(--consob-surface);
+  border: 1px solid var(--consob-border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  color: var(--consob-navy);
+  margin: 6px 0;
+}
+
+.formula-box .var {
+  font-style: italic;
+}
+
+.formula-box sub {
+  font-size: 0.72em;
+  font-style: normal;
+}
+
+/* Print / PDF export overrides (Reveal.js 5 uses html.reveal-print) */
+html.reveal-print,
+html.reveal-print body,
+html.reveal-print .reveal-viewport,
+html.reveal-print .reveal .pdf-page {
+  background: #FFFFFF !important;
+}
+
+html.reveal-print .reveal .slides .pdf-page > section {
+  width: 1280px !important;
+  height: 720px !important;
+  background: #FFFFFF !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+html.reveal-print .reveal .slides .pdf-page > section.cover-slide {
+  flex-direction: row !important;
+}
+
+html.reveal-print .slide-footer {
+  padding: 0 44px !important;
+}
+
+html.reveal-print .reveal .fragment,
+html.reveal-print .reveal svg .fragment {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+}

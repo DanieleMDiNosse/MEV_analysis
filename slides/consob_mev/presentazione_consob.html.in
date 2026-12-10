@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il valore estraibile nei mercati cripto · CONSOB</title>
+<meta name="description" content="Presentazione interna: come l’ordine delle operazioni incide sul prezzo di esecuzione e che cosa può ricostruire la vigilanza.">
+<style>
+@@REVEAL_CSS@@
+@@THEME_CSS@@
+:root { --ink: #162a43; --deep: #0c2b49; --warm: #974200; --soft-rule: #d7e3ee; }
+.reveal { color: var(--ink); }
+.reveal .controls { right: 9px; bottom: 11px; }
+.reveal .slides .talk-slide { border-radius: 0; text-align: left; }
+.talk-slide .slide-header { padding: 27px 60px 17px; align-items: flex-start; }
+.talk-slide .slide-kicker, .eyebrow { font: 700 16px/1.2 var(--font-narrow); letter-spacing: .12em; text-transform: uppercase; color: var(--warm); }
+.talk-slide .slide-title { font-size: 41px; line-height: 1.13; }
+.talk-slide .slide-body { padding: 24px 60px 26px; gap: 20px; justify-content: center; }
+.talk-slide .slide-footer { height: 42px; padding: 0 60px; font-size: 17px; }
+.talk-slide .slide-footer a { color: var(--consob-blue); text-underline-offset: .15em; }
+.talk-slide .slide-footer a + a { margin-left: 18px; }
+.talk-slide .slide-footer .footer-num { flex-shrink: 0; margin-left: 24px; }
+.talk-slide .intro { font-size: 27px; line-height: 1.27; margin: 0; max-width: 1030px; }
+.talk-slide .takeaway-bar { font-size: 25px; padding: 15px 22px; line-height: 1.24; }
+.talk-slide .card { padding: 23px 25px; }
+.talk-slide .card h3 { font-size: 28px; margin: 0 0 10px; }
+.talk-slide .card p, .talk-slide .clean-list { font-size: 24px; line-height: 1.27; margin-bottom: 0; }
+.talk-slide .card .eyebrow { display: block; margin-bottom: 11px; }
+.talk-slide .grid-2, .talk-slide .grid-3 { gap: 21px; }
+.talk-slide strong { font-weight: 700; }
+.talk-slide small { font-size: 21px; line-height: 1.23; color: #43576b; }
+.flow { display: grid; align-items: stretch; grid-template-columns: repeat(var(--steps), minmax(0, 1fr)); gap: 34px; list-style: none; padding: 0; margin: 0; }
+.flow .step { position: relative; display: flex; flex-direction: column; justify-content: center; background: var(--tint-blue); border: 1px solid #c8dbee; border-radius: 9px; padding: 17px 18px; min-height: 96px; }
+.flow .step.warm { background: var(--tint-orange); border-color: #e7c194; }
+.flow .step.ok { background: var(--tint-green); border-color: #bad6ca; }
+.flow .step.risk { background: var(--tint-red); border-color: #e8becd; }
+.flow .step::after { content: "→"; position: absolute; top: 50%; left: 100%; width: 34px; transform: translateY(-53%); font-size: 28px; line-height: 1; text-align: center; color: var(--consob-blue); }
+.flow .step:last-child::after { content: none; }
+.step b { display: block; font-size: 25px; line-height: 1.14; color: var(--consob-blue); }
+.step span { display: block; font-size: 21px; line-height: 1.17; margin-top: 6px; }
+.step.risk b { color: var(--consob-red); }
+.flow.tight .step { padding-inline: 13px; }
+.flow.tight .step b { font-size: 22px; }
+.flow.tight .step span { font-size: 19px; }
+.split-grid { display: grid; grid-template-columns: 1fr 65px 1fr; align-items: stretch; gap: 16px; }
+.split-arrow { align-self: center; text-align: center; color: var(--consob-blue); font-size: 48px; }
+.reserve-row { display: grid; grid-template-columns: 85px 1fr 98px; align-items: center; gap: 12px; margin-top: 13px; font-size: 20px; }
+.reserve-row .track { height: 17px; background: #e1e9f1; border-radius: 20px; }
+.reserve-row .fill { height: 100%; width: var(--share); background: var(--consob-blue); border-radius: inherit; }
+.reserve-row .fill.b { background: #ad5212; }
+.reserve-row b { font-size: 19px; color: var(--consob-blue); }
+.rail { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; }
+.rail p { margin: 0; padding: 13px 15px; border-radius: 6px; background: #eef4fa; font-size: 22px; line-height: 1.25; }
+.rail strong { display: block; color: var(--consob-blue); }
+.lane-label { font: 700 19px/1.2 var(--font-narrow); text-transform: uppercase; letter-spacing: .08em; color: var(--consob-bluegray); margin: 0 0 8px; }
+.table-results { width: 100%; border-collapse: collapse; font-size: 24px; line-height: 1.19; }
+.table-results thead { color: white; background: var(--consob-blue); }
+.table-results th, .table-results td { padding: 14px 19px; text-align: left; }
+.table-results thead th { font-size: 20px; font-weight: 700; }
+.table-results tbody tr { background: var(--consob-surface); border-bottom: 1px solid var(--soft-rule); }
+.table-results tbody tr:last-child { background: var(--tint-orange); }
+.table-results :is(th,td):not(:first-child) { text-align: right; white-space: nowrap; }
+.table-results td { font-size: 31px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--consob-blue); }
+.concentration { margin: 0; font-size: 22px; line-height: 1.25; }
+.concentration strong { color: var(--consob-blue); }
+.talk-slide .legal-cards .card { padding-block: 18px; }
+.talk-slide .legal-cards p { font-size: 23px; }
+
+.figure-gap { margin-top: 8px; }
+.case-flow .step { min-height: 65px; padding-block: 12px; }
+.case-flow .step b { font-size: 22px; }
+.case-flow .step span { font-size: 19px; }
+.observed li + li { margin-top: 12px; }
+.reveal .slides .bookend { background: var(--deep); color: #fff; }
+.bookend .slide-body { gap: 26px; }
+.bookend .eyebrow { color: #ffd5a1; }
+.bookend .hero-title { font: 700 68px/1.075 var(--font-serif); color: #fff; letter-spacing: -.025em; margin: 0; }
+.bookend .hero-sub { color: #d5e5f5; font-size: 30px; line-height: 1.2; margin: 0; }
+.bookend .slide-footer { color: #d4e4f0; border-top-color: #3a566f; background: var(--deep); }
+.bookend .slide-footer .footer-num { color: #fff; }
+.bookend .opening { display: grid; grid-template-columns: minmax(0, 1fr) 345px; align-items: center; gap: 42px; }
+.bookend .opening aside { display: flex; flex-direction: column; gap: 12px; }
+.bookend .question-card { border: 1px solid #627e98; border-left: 5px solid #ffa046; border-radius: 8px; background: #173c60; padding: 22px 24px; }
+.bookend .question-card p { margin: 0; font-size: 28px; line-height: 1.21; }
+.bookend .question-card .eyebrow { margin-bottom: 13px; }
+.bookend .authors { font-size: 21px; margin: 9px 0 0; color: #d5e5f5; }
+.bookend .close-questions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 17px; }
+.bookend .close-questions p { margin: 0; font: 700 34px/1.16 var(--font-serif); }
+.bookend .close-questions .eyebrow { display: block; margin-bottom: 9px; }
+.bookend .closing-claim { font-size: 23px; color: #e3eef8; margin: 0; }
+.speaker-help { font-size: 15px; color: #e5ecf2; }
+.reveal:not(.show-notes) .speaker-notes { display: none; }
+.reveal.show-notes .speaker-notes { font: 19px/1.35 var(--font-sans); color: #122841; background: #f3f6fa; }
+.reveal.show-notes .speaker-notes p { margin: 0 0 1em; }
+@media print {
+  .speaker-help { display: none; }
+  .reveal .slides .talk-slide { box-shadow: none !important; }
+  .reveal .slides .bookend .slide-body {
+    background: var(--deep) !important;
+    print-color-adjust: exact;
+  }
+}
+</style>
+</head>
+<body>
+<main class="reveal" aria-label="Presentazione interna CONSOB">
+<div class="slides">
+
+<section id="apertura" class="talk-slide bookend" data-seconds="60">
+  <div class="slide-topbar"></div>
+  <div class="slide-body">
+    <div class="eyebrow">Commissione Nazionale per le Società e la Borsa · Incontro interno</div>
+    <div class="opening">
+      <div>
+        <h1 class="hero-title">Il valore estraibile<br>nei mercati cripto</h1>
+        <p class="hero-sub figure-gap">Perché l’ordine delle operazioni conta per la vigilanza</p>
+      </div>
+      <aside class="question-card" aria-label="Domanda di apertura">
+        <span class="eyebrow">Il caso da cui partiamo</span>
+        <p>Un utente invia la stessa istruzione.<br><strong>Come può cambiare il prezzo che ottiene?</strong></p>
+      </aside>
+    </div>
+    <p class="authors">Dal lavoro di Daniele Maria Di Nosse e Antonio Russo</p>
+  </div>
+  <footer class="slide-footer"><span class="speaker-help">Frecce per navigare · N per mostrare o nascondere le note</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>1:00 · Apertura.</strong> Immaginiamo una persona che vuole acquistare un token B pagando con un token A. Ha già preparato l’istruzione e non la cambia. Eppure il prezzo che ottiene può dipendere da quale altro scambio viene eseguito prima del suo.</p>
+    <p>Non partiamo da una definizione tecnica. Chiediamoci quali passaggi si collocano fra l’invio e il risultato dello scambio, e quali decisioni possiamo ricostruire a posteriori. Useremo lo stesso acquisto per chiarire il meccanismo e poi tornare alla vigilanza.</p>
+  </aside>
+</section>
+
+<section id="registro" class="talk-slide" data-seconds="90">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">01 · Come funziona il mercato</p><h2 class="slide-title">La blockchain è il registro, non il mercato</h2></div></header>
+  <div class="slide-body">
+    <p class="intro">Una <strong>blockchain</strong> è un registro digitale condiviso. I <strong>token</strong> sono gli strumenti digitali che vi possono essere registrati e trasferiti.</p>
+    <ol class="flow" style="--steps:3" aria-label="Dall’istruzione all’aggiornamento del registro">
+      <li class="step"><b>L’utente autorizza</b><span>Firma un’istruzione.</span></li>
+      <li class="step"><b>La rete verifica</b><span>Applica le regole del sistema.</span></li>
+      <li class="step ok"><b>Il registro si aggiorna</b><span>Conserva l’esito accettato dalla rete.</span></li>
+    </ol>
+    <p class="takeaway-bar"><strong>Validità tecnica e qualità dell’esecuzione sono due cose diverse.</strong></p>
+  </div>
+  <footer class="slide-footer"><span>Il funzionamento del mercato</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>1:30 · Fino a 2:30.</strong> Il registro non è l’attività che ci si scambia: la distinzione è simile a quella fra un sistema di registrazione e ciò che vi viene registrato. Diverse macchine mantengono copie compatibili; le regole della rete stabiliscono quali aggiornamenti accettare.</p>
+    <p>Una transazione è un’istruzione firmata che chiede di modificare il registro: per esempio trasferire un token o avviare uno scambio. Le istruzioni sono elaborate in gruppi ordinati, detti blocchi. Il portafoglio digitale serve ad autorizzarle: i token non sono fisicamente «dentro» il portafoglio.</p>
+    <p>La verifica della rete non risponde alla domanda economica: il cliente ha ottenuto buone condizioni? E non risolve, da sola, la domanda giuridica su chi fosse tenuto a presidiare l’esecuzione.</p>
+  </aside>
+</section>
+
+<section id="due-modelli" class="talk-slide" data-seconds="90">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">01 · Come funziona il mercato</p><h2 class="slide-title">Dove avviene lo scambio? Due modelli a confronto</h2></div></header>
+  <div class="slide-body">
+    <div class="grid-2">
+      <article class="card surface accent-blue"><span class="eyebrow">Piattaforma centralizzata</span><h3>Nei sistemi del gestore</h3><p>Il gestore tipicamente abbina gli ordini e aggiorna i conti dei clienti nei propri sistemi.</p></article>
+      <article class="card surface accent-orange"><span class="eyebrow">Piattaforma decentralizzata · Uniswap</span><h3>Tramite un programma sulla rete</h3><p>Un <em>smart contract</em> applica le regole dello scambio; la rete ne registra l’esito.</p></article>
+    </div>
+    <p class="takeaway-bar">Anche sulla blockchain, <strong>un intermediario può gestire l’accesso e l’invio dell’ordine</strong>.</p>
+  </div>
+  <footer class="slide-footer"><span>Il funzionamento del mercato</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>1:30 · Fino a 4:00.</strong> Nella piattaforma centralizzata il cliente può incontrare uno schema familiare: conti presso il gestore e un sistema interno che abbina ordini. La blockchain, se usata, può intervenire in momenti distinti, ad esempio in un deposito o in un prelievo.</p>
+    <p>Nel caso decentralizzato usiamo Uniswap come esempio. Uno smart contract è codice che applica regole prestabilite quando la rete esegue un’istruzione: la parola «contract» non basta a qualificare giuridicamente quel codice. Non tutte le piattaforme decentralizzate usano il modello di Uniswap.</p>
+    <p>Anticipare il punto di vigilanza: un programma può eseguire lo scambio, mentre un soggetto distinto può offrire l’accesso o scegliere dove inviare l’ordine.</p>
+  </aside>
+</section>
+
+<section id="riserva" class="talk-slide" data-seconds="120">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">01 · Come funziona il mercato</p><h2 class="slide-title">Su Uniswap si scambia con una riserva</h2></div></header>
+  <div class="slide-body">
+    <p class="intro">Alcuni operatori mettono a disposizione una <strong>riserva di due token</strong>, detta <em>pool</em>, in cambio di una quota delle commissioni.</p>
+    <div class="split-grid" aria-label="Schema illustrativo della riserva prima e dopo l’acquisto del token B">
+      <article class="card surface accent-blue"><span class="eyebrow">Prima dello scambio</span><h3>La riserva di partenza</h3>
+        <div class="reserve-row"><span>Token A</span><div class="track" aria-hidden="true"><div class="fill" style="--share:53%"></div></div><b>Pagamento</b></div>
+        <div class="reserve-row"><span>Token B</span><div class="track" aria-hidden="true"><div class="fill b" style="--share:79%"></div></div><b>Acquisto</b></div>
+      </article>
+      <span class="split-arrow" aria-hidden="true">→</span>
+      <article class="card surface accent-orange"><span class="eyebrow">Dopo lo scambio</span><h3>Il cliente paga A e riceve B</h3>
+        <div class="reserve-row"><span>Token A</span><div class="track" aria-hidden="true"><div class="fill" style="--share:70%"></div></div><b>Aumenta</b></div>
+        <div class="reserve-row"><span>Token B</span><div class="track" aria-hidden="true"><div class="fill b" style="--share:59%"></div></div><b>Diminuisce</b></div>
+      </article>
+    </div>
+    <p class="takeaway-bar"><strong>Lo scambio successivo trova una situazione diversa.</strong> Il prezzo dipende dalla liquidità disponibile e dalla regola del programma.</p>
+  </div>
+  <footer class="slide-footer"><span>Schema illustrativo · Le barre non rappresentano dati</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:00 · Fino a 6:00.</strong> Torniamo all’acquisto del token B. Nel libro ordini si cerca un ordine di segno opposto; qui il cliente scambia con una riserva. Lo smart contract stabilisce quanti token B escono dati i token A in ingresso e le condizioni del pool. I fornitori di liquidità ricevono commissioni per le risorse che mettono a disposizione.</p>
+    <p>Seguiamo le due barre qualitativamente: entra A, esce B. Non rappresentano quantità osservate e non illustrano la formula di Uniswap. Il punto è che chi arriva subito dopo incontra una riserva in condizioni diverse. Quanto più è grande lo scambio rispetto alla liquidità disponibile al prezzo corrente, tanto più può cambiare il prezzo.</p>
+    <p>Domanda di transizione: che cosa succede se un altro acquisto di B passa prima di quello del nostro utente?</p>
+  </aside>
+</section>
+
+<section id="percorso" class="talk-slide" data-seconds="120">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">01 · Come funziona il mercato</p><h2 class="slide-title">Inviare un ordine non significa averlo eseguito</h2></div></header>
+  <div class="slide-body">
+    <p class="intro">Prima dell’esecuzione qualcuno può <strong>vedere l’istruzione</strong> o <strong>incidere sulla sua posizione</strong>.</p>
+    <ol class="flow tight" style="--steps:5" aria-label="Percorso dall’istruzione firmata al registro">
+      <li class="step"><b>Firma</b><span>L’utente autorizza.</span></li>
+      <li class="step warm"><b>Invio</b><span>Il canale può essere pubblico o riservato.</span></li>
+      <li class="step warm"><b>Selezione e ordine</b><span>Si decide che cosa entra e in quale posizione.</span></li>
+      <li class="step"><b>Esecuzione</b><span>Gli scambi avvengono in sequenza.</span></li>
+      <li class="step ok"><b>Registrazione</b><span>La rete conserva l’esito.</span></li>
+    </ol>
+    <p class="takeaway-bar orange"><strong>Valore massimo estraibile</strong> (<em>Maximal Extractable Value</em>, MEV): il valore che si può ricavare dal modo in cui le operazioni vengono incluse, ordinate o eseguite.</p>
+  </div>
+  <footer class="slide-footer"><span>Dall’invio all’esecuzione</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:00 · Fino a 8:00.</strong> Evidenziare le due caselle arancioni. In alcuni canali molte persone possono vedere un’istruzione in attesa; in altri la vedono soltanto i soggetti che la ricevono o la inoltrano. L’accesso all’informazione e il potere di ordinare sono distinti: non è detto che chi vede possa decidere direttamente la posizione.</p>
+    <p>Il valore nasce perché eseguire prima, dopo o in un certo insieme può cambiare il risultato economico. Non è sinonimo di profitto illecito e non coincide con la perdita del cliente. La sequenza registrata aiuta a ricostruire il risultato, ma non rivela necessariamente come sia stata scelta.</p>
+  </aside>
+</section>
+
+<section id="sandwich" class="talk-slide" data-seconds="150">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">02 · Strategie ed effetti</p><h2 class="slide-title">Il sandwich: il cliente compra a un prezzo peggiore</h2></div></header>
+  <div class="slide-body">
+    <div>
+      <p class="lane-label">Caso di confronto · senza operazioni intorno all’acquisto</p>
+      <ol class="flow case-flow" style="--steps:3" aria-label="Senza sandwich"><li class="step"><b>Nessun acquisto prima</b></li><li class="step ok"><b>Il cliente compra B</b><span>Al prezzo di confronto.</span></li><li class="step"><b>Nessuna vendita dopo</b></li></ol>
+    </div>
+    <div>
+      <p class="lane-label">Con il sandwich · la stessa istruzione del cliente</p>
+      <ol class="flow case-flow" style="--steps:3" aria-label="Con sandwich"><li class="step warm"><b>L’altro operatore compra B</b><span>Il prezzo di B sale.</span></li><li class="step risk"><b>Il cliente compra B</b><span>Riceve meno B a parità di spesa.</span></li><li class="step warm"><b>L’altro operatore vende B</b><span>Può guadagnare dalla variazione.</span></li></ol>
+    </div>
+    <p class="takeaway-bar">L’analogia è con <strong>l’anticipazione degli ordini</strong> nei mercati tradizionali. La qualificazione giuridica richiede un’analisi distinta.</p>
+  </div>
+  <footer class="slide-footer"><span>Esempio illustrativo · Lo scambio del cliente rispetta il suo limite</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:30 · Fino a 10:30.</strong> Mostrare prima la riga in alto: serve come termine di confronto, a parità delle altre condizioni, non come prezzo garantito dal mercato. Nella riga in basso un altro operatore compra B prima del nostro utente. Questi paga lo stesso importo in A ma trova B più caro e ne riceve meno. La sua istruzione viene eseguita solo se l’esito rispetta il minimo accettabile indicato nell’istruzione; altrimenti può non andare a buon fine.</p>
+    <p>L’altro operatore vende B dopo l’acquisto del cliente e può beneficiare del movimento di prezzo, al netto dei costi che deve sostenere. Un’esecuzione peggiore, da sola, non dimostra l’esistenza di un sandwich: occorre ricostruire la sequenza e il contesto. L’analogia economica con l’anticipazione degli ordini è utile; non dimostra gli elementi di una fattispecie giuridica.</p>
+  </aside>
+</section>
+
+<section id="strategie" class="talk-slide" data-seconds="120">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">02 · Strategie ed effetti</p><h2 class="slide-title">Non tutte le strategie hanno gli stessi effetti</h2></div></header>
+  <div class="slide-body">
+    <div class="grid-3">
+      <article class="card surface accent-red"><span class="eyebrow">Prima e dopo</span><h3>Sandwich</h3><p>Un altro operatore negozia attorno all’ordine e può peggiorare il prezzo del cliente.</p></article>
+      <article class="card surface accent-blue"><span class="eyebrow">Dopo lo scambio</span><h3>Arbitraggio</h3><p>Un operatore sfrutta una differenza di prezzo già esistente e può ridurla.</p></article>
+      <article class="card surface accent-green"><span class="eyebrow">Durante lo scambio</span><h3>Liquidità temporanea</h3><p>Più liquidità può migliorare il prezzo del cliente. Parte delle commissioni va a chi la fornisce solo per quello scambio.</p></article>
+    </div>
+    <p class="takeaway-bar"><strong>Chi beneficia, e chi ne sopporta il costo?</strong> La risposta dipende dalla strategia.</p>
+  </div>
+  <footer class="slide-footer"><span>Tassonomia delle strategie · Effetti economici, non qualificazioni giuridiche</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:00 · Fino a 12:30.</strong> Confrontare i meccanismi, senza mettere tutte le strategie sotto la stessa etichetta. Nell’arbitraggio qui considerato, lo scambio iniziale può aver creato una differenza di prezzo rispetto a un altro mercato. L’arbitraggista interviene dopo e può ridurla. Non stiamo parlando di chi crea appositamente una distorsione e poi la sfrutta.</p>
+    <p>Nella fornitura di liquidità temporanea, detta <em>just-in-time</em> (JIT), un operatore aggiunge risorse prima dello scambio e le ritira dopo. Lo scambio può muovere meno il prezzo; allo stesso tempo chi mantiene stabilmente liquidità riceve una quota minore delle commissioni di quello scambio. Sono due effetti distinti. Il paper tratta anche combinazioni delle due strategie, qui lasciate fuori dal percorso principale.</p>
+  </aside>
+</section>
+
+<section id="architetture" class="talk-slide" data-seconds="120">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">02 · Strategie ed effetti</p><h2 class="slide-title">Un canale riservato cambia chi vede l’ordine</h2></div></header>
+  <div class="slide-body">
+    <div class="grid-2">
+      <article class="card surface accent-blue"><h3>Ethereum</h3><div class="rail" style="grid-template-columns:1fr"><p><strong>Chi vede?</strong> Chi osserva la coda pubblica, oppure i destinatari del canale riservato.</p><p><strong>Chi incide sulla sequenza?</strong> Chi compone il blocco sceglie quali operazioni inserire e in che ordine.</p></div></article>
+      <article class="card surface accent-orange"><h3>Solana</h3><div class="rail" style="grid-template-columns:1fr"><p><strong>Chi vede?</strong> Chi riceve e inoltra gli ordini verso i produttori dei blocchi, senza una coda pubblica analoga.</p><p><strong>Chi incide sulla sequenza?</strong> Il produttore di turno può influenzare inclusione e ordine.</p></div></article>
+    </div>
+    <p class="takeaway-bar"><strong>Meno visibilità pubblica</strong> può ridurre alcune esposizioni e al tempo stesso concentrare il vantaggio informativo.</p>
+  </div>
+  <footer class="slide-footer"><span>Assetti descritti nel paper · confronto selettivo</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:00 · Fino a 14:30.</strong> Su Ethereum, nel quadro descritto nel paper, coesistono una coda pubblica e canali riservati. Nei meccanismi di costruzione specializzata dei blocchi è utile distinguere chi compone un blocco e sceglie la sequenza da chi lo propone alla rete. L’ordine non è necessariamente accessibile a tutti prima dell’esecuzione.</p>
+    <p>Su Solana l’istruzione viene inoltrata verso i validatori che sono chiamati a produrre i blocchi; esistono anche servizi specializzati di inoltro. Non serve descrivere i singoli servizi al pubblico: interessa il fatto che l’informazione e la possibilità di incidere sull’ordine si distribuiscono diversamente.</p>
+    <p>Un canale protetto può essere utile al cliente, ma «non pubblico» non vuol dire «nessuno lo vede». La domanda è chi può osservare o scegliere e quali tracce lascia.</p>
+  </aside>
+</section>
+
+<section id="uniswap-2023" class="talk-slide" data-seconds="150">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">03 · Evidenza descrittiva</p><h2 class="slide-title">Meno sandwich, ma più profitto lordo nel campione</h2></div></header>
+  <div class="slide-body">
+    <p class="intro">Uniswap, <strong>2023</strong> · una sola riserva della versione 3, con commissione dello <strong>0,05%</strong>.</p>
+    <table class="table-results" aria-label="Confronto tra liquidità temporanea e sandwich classici nel campione Uniswap 2023">
+      <thead><tr><th scope="col">Strategia</th><th scope="col">Episodi rilevati</th><th scope="col">Profitto lordo totale</th></tr></thead>
+      <tbody><tr><th scope="row">Liquidità temporanea senza sandwich</th><td>18.013</td><td>1,85 mln $</td></tr><tr><th scope="row">Sandwich classici</th><td>2.006</td><td>4,70 mln $</td></tr></tbody>
+    </table>
+    <p class="concentration"><strong>26 indirizzi</strong> raggiungono il <strong>70%</strong> del profitto lordo aggregato positivo rilevato fra le strategie analizzate. Indirizzi e operatori non coincidono necessariamente.</p>
+    <small>Il metodo non rileva tutti gli episodi. I profitti escludono commissioni di rete e pagamenti per la priorità: non sono rendimenti netti né una misura della perdita dei clienti.</small>
+  </div>
+  <footer class="slide-footer"><span>Fonte: Di Nosse e Russo, «Empirical profit distributions» · valori in un token legato al dollaro</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:30 · Fino a 17:00.</strong> Due strategie, non tutta l’attività di Uniswap. Nel 2023 il paper analizza una sola riserva di Uniswap v3: USD Coin (USDC, un token legato al dollaro statunitense) e Wrapped Ether (WETH, una rappresentazione di ether compatibile con gli scambi tra token); commissione dello 0,05%. La tabella usa il numero di episodi rilevati e il profitto lordo totale riportati nel paper. Non confondere gli episodi di sandwich con il numero di scambi delle vittime.</p>
+    <p>La procedura riconosce sequenze entro lo stesso blocco e la stessa riserva. Può non vedere alcuni episodi e può anche includere falsi positivi, in particolare fra i candidati di arbitraggio successivo allo scambio. I valori sono lordi, espressi in USDC, e non sottraggono costi di rete e pagamenti ad altri soggetti. Non sono un controfattuale del danno per l’utente.</p>
+    <p>La cifra dei 26 indirizzi viene da una graduatoria separata, non dalle sole due righe qui selezionate: rappresenta il gruppo minimo di indirizzi che raggiunge il 70% del profitto lordo aggregato positivo rilevato. Un soggetto può controllare più indirizzi; il dato non ne prova l’identità.</p>
+  </aside>
+</section>
+
+<section id="intermediario" class="talk-slide" data-seconds="150">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">04 · Vigilanza</p><h2 class="slide-title">Quando l’ordine è eseguito da un prestatore autorizzato</h2></div></header>
+  <div class="slide-body">
+    <ol class="flow case-flow" style="--steps:3" aria-label="Il prestatore esegue per il cliente usando liquidità decentralizzata">
+      <li class="step"><b>Cliente</b><span>Affida l’ordine.</span></li><li class="step warm"><b>Prestatore autorizzato</b><span>Esegue l’ordine per conto del cliente.</span></li><li class="step ok"><b>Scambio decentralizzato</b><span>Fornisce la liquidità.</span></li>
+    </ol>
+    <div class="grid-2 legal-cards">
+      <article class="card surface accent-blue"><h3>Qualità dell’esecuzione</h3><p>Prendere le misure necessarie per ottenere il miglior risultato possibile: contano prezzo, costi, rapidità e probabilità di esecuzione.</p></article>
+      <article class="card surface accent-orange"><h3>Informativa e consenso</h3><p>Se la strategia prevede esecuzioni fuori da una piattaforma autorizzata, informare il cliente e ottenere il suo consenso esplicito prima di eseguirvi l’ordine.</p></article>
+    </div>
+    <p class="takeaway-bar">Il fatto che lo scambio avvenga su un protocollo decentralizzato <strong>non fa venir meno gli obblighi del prestatore</strong>.</p>
+  </div>
+  <footer class="slide-footer"><span><a href="https://eur-lex.europa.eu/legal-content/IT/TXT/HTML/?uri=CELEX%3A32023R1114" target="_blank" rel="noopener">Regolamento (UE) 2023/1114, art. 78</a><a href="https://www.esma.europa.eu/publications-data/questions-answers/2711" target="_blank" rel="noopener">Autorità europea degli strumenti finanziari e dei mercati, risposta n. 2711</a></span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:30 · Fino a 19:30.</strong> Riprendiamo il cliente dell’apertura, ma ora è un prestatore autorizzato a eseguire l’ordine per suo conto. È un caso specifico: non stiamo equiparando la mera trasmissione di ordini all’esecuzione, né stabilendo che ogni interfaccia o protocollo sia un prestatore.</p>
+    <p>L’articolo 78 del regolamento europeo sui mercati cripto (MiCAR) riguarda l’esecuzione per conto dei clienti. Il paragrafo 1 richiede tutte le misure necessarie per ottenere il miglior risultato possibile, tenendo conto dei fattori rilevanti e ferma la previsione sulle istruzioni specifiche del cliente; il paragrafo 6 prevede il monitoraggio dell’efficacia dei dispositivi e della strategia. Il rischio da ordinamento è uno degli aspetti da valutare nel contesto dell’esecuzione, non un’autonoma fattispecie.</p>
+    <p>Ai fini del paragrafo 5, il chiarimento n. 2711 dell’Autorità europea degli strumenti finanziari e dei mercati (ESMA) interpreta «piattaforma di negoziazione» come piattaforma autorizzata ai sensi del regolamento. Il prestatore informa della possibilità di eseguire fuori da tale piattaforma e raccoglie il consenso esplicito preliminare, generale o per singola operazione. Distinguere il consenso alla strategia di esecuzione da quello specifico previsto al paragrafo 5.</p>
+  </aside>
+</section>
+
+<section id="evidenze" class="talk-slide" data-seconds="120">
+  <div class="slide-topbar"></div>
+  <header class="slide-header"><div class="header-titles"><p class="slide-kicker">04 · Vigilanza</p><h2 class="slide-title">Che cosa può ricostruire la vigilanza?</h2></div></header>
+  <div class="slide-body">
+    <div class="grid-2">
+      <article class="card surface accent-blue"><h3>Quello che mostra il registro</h3><ul class="clean-list observed"><li>Quali operazioni sono state registrate e in che sequenza.</li><li>Quali quantità sono state scambiate e a quale prezzo.</li></ul></article>
+      <article class="card surface accent-orange"><h3>Quello che va cercato anche altrove</h3><ul class="clean-list observed"><li>Chi ha ricevuto l’ordine e perché è stato scelto quel canale.</li><li>Quali operazioni sono state scartate e come è stata assegnata la priorità.</li></ul></article>
+    </div>
+    <p class="takeaway-bar"><strong>Evidenze utili:</strong> registri di inoltro, criteri di priorità e accordi fra gli operatori.</p>
+  </div>
+  <footer class="slide-footer"><span>La trasparenza del registro non coincide con quella del percorso dell’ordine</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>2:00 · Fino a 21:30.</strong> Partire dal caso: vediamo lo scambio e la posizione delle altre operazioni nel blocco. Potremmo non sapere se l’ordine è stato esposto pubblicamente o inviato a un soggetto selezionato, quali proposte non sono state accettate, se esistano condizioni economiche per l’assegnazione della priorità o chi controlli gli indirizzi in questione.</p>
+    <p>Per un prestatore che esegue per il cliente, la valutazione può partire dalla strategia di esecuzione e dalle tracce che permettono di confrontarla con ciò che è accaduto. In funzione del caso si possono esaminare le registrazioni di inoltro, i criteri e le motivazioni della scelta della sede, o gli accordi di accesso e priorità. Sono esempi di informazioni utili, non un elenco di nuovi obblighi.</p>
+  </aside>
+</section>
+
+<section id="chiusura" class="talk-slide bookend" data-seconds="60">
+  <div class="slide-topbar"></div>
+  <div class="slide-body">
+    <div class="eyebrow">04 · Vigilanza · Il punto da portare via</div>
+    <h2 class="hero-title">Seguiamo il percorso dell’ordine</h2>
+    <div class="close-questions">
+      <div class="question-card"><span class="eyebrow">01 · Informazione</span><p>Chi lo vede prima?</p></div>
+      <div class="question-card"><span class="eyebrow">02 · Controllo</span><p>Chi incide sulla sequenza?</p></div>
+      <div class="question-card"><span class="eyebrow">03 · Evidenza</span><p>Che cosa possiamo verificare?</p></div>
+    </div>
+    <p class="closing-claim">Il registro mostra l’esito dello scambio. La vigilanza può aver bisogno di ricostruire anche le decisioni che lo precedono.</p>
+  </div>
+  <footer class="slide-footer"><span>Il valore estraibile nei mercati cripto</span><span class="footer-num"></span></footer>
+  <aside class="notes">
+    <p><strong>1:00 · Fino a 22:30.</strong> Richiamare la stessa istruzione dell’inizio: il prezzo cambia perché la sequenza cambia le condizioni dello scambio. Da questo non discende che ogni guadagno sia un abuso, né che un canale riservato elimini il problema.</p>
+    <p>Chiudere con le tre domande. Se dovessimo ricostruire l’esecuzione di un ordine su una piattaforma decentralizzata, quali dati ci servirebbero oltre al registro pubblico?</p>
+  </aside>
+</section>
+
+</div>
+</main>
+<script>
+@@REVEAL_JS@@
+</script>
+<script>
+const slides = [...document.querySelectorAll('.slides > section')];
+slides.forEach((s, i) => { s.querySelector('.footer-num').textContent = `${String(i + 1).padStart(2, '0')} / ${slides.length}`; });
+const printMode = new URLSearchParams(location.search).has('print-pdf');
+Reveal.initialize({
+  width: 1280, height: 720, margin: 0, minScale: 0.1, maxScale: 1.8,
+  hash: true, controls: !printMode, controlsTutorial: false, progress: !printMode, center: false,
+  transition: 'none', backgroundTransition: 'none', pdfMaxPagesPerSlide: 1,
+  pdfSeparateFragments: false, pdfPageHeightOffset: 0, showNotes: false,
+  keyboard: { 78: () => { if (!printMode) Reveal.configure({showNotes: !Reveal.getConfig().showNotes}); } }
+});
+</script>
+</body>
+</html>

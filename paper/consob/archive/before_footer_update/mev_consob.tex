@@ -1,0 +1,37 @@
+\documentclass[11pt,a4paper,twoside]{article}
+\usepackage{fix-cm}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{algorithm,algorithmicx,algpseudocode,float}
+\usepackage{consob/style/consob}
+\usepackage{url,booktabs,longtable,tabularx,graphicx}
+\usepackage[strict]{changepage}
+\usepackage{tikz,pgfplots,siunitx}
+\usetikzlibrary{arrows.meta,calc,shapes.geometric}
+\pgfplotsset{compat=1.18}
+\usepackage[backend=biber,style=consob/style/consob,natbib=true,
+  giveninits=true,maxcitenames=1,mincitenames=1,maxbibnames=999,
+  uniquelist=false,uniquename=false]{biblatex}
+\addbibresource{bibliography.bib}
+\let\cite\parencite
+\usepackage[hidelinks,linktoc=all]{hyperref}
+\input{consob/metadata}
+\defbibheading{bibliography}[References]{%
+  \consobbibliographyheading{#1}\phantomsection
+  \addcontentsline{toc}{section}{#1}}
+\begin{document}
+\pagenumbering{roman}
+\input{consob/frontmatter/cover}
+\input{consob/frontmatter/institutional}
+\input{consob/frontmatter/abstracts}
+\renewcommand{\contentsname}{Contents}
+{\setlength{\parskip}{0pt}\tableofcontents}
+\consobordinarygeometry
+\pagenumbering{arabic}
+\pagestyle{consobeditorial}
+\input{consob/content/body}
+\clearpage
+\printbibliography
+\clearpage
+\input{consob/content/glossary}
+\input{consob/frontmatter/recent_publications}
+\end{document}

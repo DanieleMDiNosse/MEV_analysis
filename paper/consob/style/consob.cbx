@@ -1,0 +1,15 @@
+\ProvidesFile{consob.cbx}[2026/10/10 Local CONSOB author-year citations]
+\RequireCitationStyle{authoryear}
+\ExecuteBibliographyOptions{maxcitenames=1,mincitenames=1,uniquelist=false,uniquename=false}
+\DeclareNameFormat{labelname}{%
+  \nameparts{#1}%
+  \usebibmacro{name:family}{\namepartfamily}{\namepartgiven}{\namepartprefix}{\namepartsuffix}%
+  \usebibmacro{name:andothers}}
+\DeclareDelimFormat{andothersdelim}{\addspace}
+\renewbibmacro*{name:andothers}{%
+  \ifboolexpr{test {\ifnumequal{\value{listcount}}{\value{liststop}}} and test \ifmorenames}
+    {\printdelim{andothersdelim}\printtext{\mkbibemph{et\addabbrvspace al\adddot}}}{}%
+}
+\DeclareDelimFormat{nameyeardelim}{\addcomma\space}
+\renewcommand*{\multicitedelim}{\addsemicolon\space}
+\endinput

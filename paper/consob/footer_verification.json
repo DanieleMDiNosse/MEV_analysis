@@ -1,0 +1,56 @@
+{
+  "status": "PASS",
+  "scope": "Approved running-foot revision; not full publication clearance",
+  "delivered_pdf": "paper/mev_consob.pdf",
+  "pdf_sha256": "7c5b6f31ee75a8038e2138b153e73264e784f1d738a75bd4930be0c68467b628",
+  "previous_pdf": "paper/consob/archive/before_footer_subtitle_correction/mev_consob.pdf",
+  "previous_pdf_sha256": "821b4949fa45effc9425cdecda414527f2dd07cf2de68bb8f58feeef428a8414",
+  "pages": 47,
+  "physical_editorial_page_range": [
+    7,
+    46
+  ],
+  "printed_editorial_page_range": [
+    1,
+    40
+  ],
+  "editorial_footer_pages_checked": 40,
+  "font_sizes_are_pdf_points": true,
+  "font_sizes_and_colors_verified_on_every_editorial_page": true,
+  "page_numbers_top_aligned": true,
+  "separators_black": true,
+  "measured_separator_height_cm": 0.7500055555555556,
+  "odd_page_title_lines": [
+    "Maximal Extractable Value as",
+    "Blockchain Market Microstructure"
+  ],
+  "odd_page_subtitle": "Architectures, transaction handling, strategy",
+  "even_page_lines": [
+    "Quaderni FinTech",
+    "N. 20",
+    "novembre 2026"
+  ],
+  "off_sheet_text": 0,
+  "non_footer_changed_physical_pages": [],
+  "non_footer_change": "No changes outside the odd-page running subtitle relative to preceding footer revision",
+  "scientific_sources_bibliography_and_assets_unchanged": true,
+  "preservation_tests_passed": 11,
+  "footer_tests_passed": 4,
+  "overfull": 0,
+  "underfull": 3,
+  "new_warnings": 0,
+  "visual_review_physical_pages": [
+    7
+  ],
+  "visual_review_result": "Revised subtitle fully visible on one line, no ellipsis or clipping",
+  "physical_print_proof": false,
+  "build_exit": 0,
+  "build_command": "latexmk -cd -lualatex -interaction=nonstopmode -halt-on-error -outdir=$MEV_BUILD paper/mev_consob.tex",
+  "tex_environment": "Isolated luaotfload runtime, TEXMFHOME/TEXMFVAR and OSFONTDIR as documented in README.md",
+  "acceptance_gate": "/home/danielemdn/.hermes/profiles/faraday/cache/scratch/mev-footer-subtitle-3cufu0cy/verify_subtitle.py",
+  "acceptance_gate_exit": 0,
+  "publication_ready": false,
+  "remaining_editorial_gates": "Unchanged except publication number/date and footer content/style now resolved; see CONFORMITY_REPORT.md",
+  "odd_page_subtitles_verified": 20,
+  "prior_complete_footer_verification": "paper/consob/archive/before_footer_subtitle_correction/consob/footer_verification.json"
+}

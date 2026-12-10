@@ -1,0 +1,63 @@
+\documentclass[a4paper,twoside,11pt]{article}
+\usepackage{amsmath,amssymb,graphicx,booktabs,siunitx}
+\usepackage{pgfplots}
+\usepackage{consob/style/consob}
+\usepackage[hidelinks]{hyperref}
+\usepackage{subcaption,placeins,changepage}
+\usepackage[normalem]{ulem}
+\newcommand{\sampletext}{This is a typography-only layout specimen. It contains no empirical data, estimates, or scientific findings. The ordinary text demonstrates the proportional FinTech body spacing, justified PT Sans body, and a first-line indent. Its wording has no institutional status and is not publication metadata.}
+\input{consob/metadata}
+\begin{document}
+\pagestyle{consobeditorial}
+\setcounter{page}{2}% Physical facing spread: even page 2 and odd page 3.
+\section{First-level heading with a deliberately long title to test hanging alignment}
+\sampletext\footnote{This is a genuine footnote set in PT Sans Narrow with a hanging marker. It is a demonstration of typography only, not a source citation or a statement about empirical evidence. The continuation line tests the half-centimetre hanging indent.}
+
+\sampletext
+\subsection{Second-level heading with a deliberately long title to test hanging alignment}
+\sampletext
+\subsubsection{Third-level heading without a printed number}
+\sampletext
+\begin{table}[h!]
+\consobcaption{Demonstration table: no empirical data}{The entries are words used solely to inspect table typography, alternating bands, and the header rule. No estimates or observations are reported.}
+\centering
+\begin{consobtableformat}
+\begin{tabular}{@{}R{4cm}M{4cm}M{4cm}@{}}
+\consobhead{Element} & \consobhead{Specimen} & \consobhead{Purpose}\\
+\consobheadrule
+Body & Demonstration & Typography\\
+Band & Demonstration & Layout\\
+\consobtotal{Total} & \consobtotal{Not applicable} & \consobtotal{No data}\\
+\end{tabular}
+\end{consobtableformat}
+\consobsource{Source: authored layout demonstration; no empirical data.}
+\end{table}
+\newpage
+\section{Facing ordinary page}
+\sampletext
+
+\sampletext
+\begin{figure}[h!]
+\consobcaption{Empty graphic area: no empirical data}{This empty box is a size and placement specimen, not a chart. Complete scientific captions will remain unabridged in the manuscript.}
+\centering\fbox{\rule{0pt}{4.9cm}\rule{12.75cm}{0pt}}
+\consobsource{Source: empty layout specimen.}
+\end{figure}
+\begin{consobbox}{Demonstration box}
+This is a ten-point box body. No institutional or empirical statement is implied. The title demonstrates the separate grey serif box heading.
+\end{consobbox}
+\consobwidegeometry
+\consobchapter{Wide front matter specimen}
+\sampletext
+
+\sampletext
+\consobbibliographyheading{References specimen}
+\consobappendixheading{Appendix specimen}
+\consobordinarygeometry
+\section{Restored ordinary geometry}
+\sampletext
+\[
+  f(x)=x^{1/2},\qquad x\in\mathbb{R}_{+},\qquad
+  \sum_{j=1}^{n}x_j=\int_0^1 g(t)\,\mathrm{d}t.
+\]
+This equation is solely a mathematical glyph compatibility specimen.
+\end{document}
